@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import express from 'express';
 import { INSTRUMENTS, resolveInstrument, loadMarketData } from './lib/marketData.js';
 import { evaluateSetup } from './lib/scanner.js';
@@ -11,10 +12,11 @@ import { calculateLotSize } from './lib/lotCalculator.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
+const INDEX_HTML_PATH = path.join(__dirname, 'public', 'index.html');
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 function parseBool(val, fallback) {
   if (val == null || val === '') return fallback;
@@ -216,6 +218,7 @@ function loadStore() {
   const store = {
     config,
     hasRuntimeSave: Boolean(saved.hasRuntimeSave),
+    lastCronScanAt: saved.lastCronScanAt || null,
     scannerStates,
     alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
   };
@@ -402,8 +405,8 @@ async function runScanCycle() {
   return { scannedAt: new Date().toISOString(), results, emittedAlerts };
 }
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'SweepPulse', mode: 'standalone' });
+app.get(['/api/health', '/health'], (_req, res) => {
+  res.json({ ok: true, service: 'SweepPulse', mode: 'standalone', lastCronScanAt: store.lastCronScanAt || null });
 });
 
 app.get('/api/pinescript', (_req, res) => {
@@ -422,6 +425,7 @@ app.get('/api/state', (req, res) => {
     requiresPin,
     unlocked,
     hasRuntimeSave: Boolean(store.hasRuntimeSave),
+    lastCronScanAt: store.lastCronScanAt || null,
     config: sanitizeConfigForClient(store.config, unlocked),
     scannerStates: orderedStates,
     alerts: store.alerts,
@@ -604,11 +608,31 @@ async function handleCronScan(req, res) {
     if (!token || !safeCompare(token, store.config.cronToken)) {
       return res.status(403).json({ error: 'Invalid or missing cron token' });
     }
+    store.lastCronScanAt = new Date().toISOString();
     if (!store.config.enabled) {
-      return res.json({ skipped: true, reason: 'Scanner paused' });
+      saveStore(store);
+      return res.json({ ok: true, skipped: true, reason: 'Scanner paused', scannedAt: store.lastCronScanAt });
     }
     const summary = await runScanCycle();
-    return res.json(summary);
+    store.lastCronScanAt = summary.scannedAt;
+    saveStore(store);
+    if (req.query.verbose === '1') {
+      return res.json(summary);
+    }
+    return res.json({
+      ok: true,
+      scannedAt: summary.scannedAt,
+      pairs: (summary.results || []).map((r) => ({
+        pairId: r.pairId,
+        symbol: r.symbol,
+        ok: r.ok,
+        lastPrice: r.lastPrice,
+        status: r.statusLabel,
+        events: r.eventsCount,
+        ...(r.error ? { error: r.error } : {}),
+      })),
+      alertsEmitted: (summary.emittedAlerts || []).length,
+    });
   } catch (err) {
     console.error('/api/scan error:', err);
     return res.status(500).json({ error: err.message });
@@ -618,9 +642,51 @@ async function handleCronScan(req, res) {
 app.get('/api/scan', handleCronScan);
 app.post('/api/scan', handleCronScan);
 
-app.get('*', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
+let cachedIndexRaw = null;
+let cachedIndexGzip = null;
+let cachedIndexMtime = 0;
+
+function getIndexPayloads() {
+  const stat = fs.statSync(INDEX_HTML_PATH);
+  if (!cachedIndexRaw || stat.mtimeMs !== cachedIndexMtime) {
+    cachedIndexRaw = fs.readFileSync(INDEX_HTML_PATH);
+    cachedIndexGzip = zlib.gzipSync(cachedIndexRaw, { level: 9 });
+    cachedIndexMtime = stat.mtimeMs;
+  }
+  return { raw: cachedIndexRaw, gzip: cachedIndexGzip };
+}
+
+function serveDashboardOrMonitor(req, res) {
+  if (req.query?.token || req.headers['x-cron-token']) {
+    return handleCronScan(req, res);
+  }
+  if (req.method === 'HEAD') {
+    return res.status(200).end();
+  }
+  const ua = String(req.headers['user-agent'] || '');
+  const accept = String(req.headers['accept'] || '');
+  const isCronOrMonitor = /cron-job|uptimerobot|pingdom|betterstack|freshping|statuscake|healthcheck|curl|wget|python-requests|go-http-client/i.test(ua)
+    || !accept.includes('text/html');
+  if (isCronOrMonitor) {
+    return res.json({
+      ok: true,
+      service: 'SweepPulse',
+      note: 'Point cron-job.org to /api/scan?token=YOUR_SCAN_SECRET to trigger 1-minute scans.',
+    });
+  }
+
+  const { raw, gzip } = getIndexPayloads();
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Vary', 'Accept-Encoding');
+  if (acceptEncoding.includes('gzip')) {
+    res.setHeader('Content-Encoding', 'gzip');
+    return res.send(gzip);
+  }
+  return res.send(raw);
+}
+
+app.get('*', serveDashboardOrMonitor);
 
 const port = Number(process.env.PORT || 8080);
 app.listen(port, '0.0.0.0', () => {

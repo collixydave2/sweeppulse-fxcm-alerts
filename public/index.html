@@ -373,12 +373,16 @@
       <div class="glass rounded-2xl p-6 space-y-4">
         <h2 class="text-lg font-bold text-white">Run 24/7 for $0 on Render / Koyeb + cron-job.org</h2>
         <p class="text-sm text-slate-300">
-          Free cloud hosts like <strong>Render</strong> or <strong>Koyeb</strong> can sleep if idle—but pointing <a href="https://cron-job.org" target="_blank" rel="noopener noreferrer" class="text-amber-400 underline">cron-job.org</a> at your private 1-minute Scan URL keeps your scanner awake and checking FXCM every minute around the clock for $0.
+          Free cloud hosts like <strong>Render</strong> or <strong>Koyeb</strong> sleep if idle. Point <a href="https://cron-job.org" target="_blank" rel="noopener noreferrer" class="text-amber-400 underline">cron-job.org</a> directly at <strong>Your Personal 1-Minute Scan URL</strong> below (<code>/api/scan?token=...</code>) — <strong>do NOT use just the bare homepage <code>/</code></strong>, because only <code>/api/scan?token=...</code> runs the scanner and keeps responses tiny (&lt; 1 KB) so cron-job.org never blocks it for size.
         </p>
+
+        <div id="cronStatusBox" class="rounded-xl p-3.5 text-xs border bg-slate-900/90 border-slate-700 text-slate-300">
+          Checking 1-minute cron status...
+        </div>
 
         <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700 space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Your Personal 1-Minute Scan URL</span>
+            <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Your Personal 1-Minute Scan URL (Paste this into cron-job.org)</span>
             <button id="copyCronUrlBtn" class="text-xs px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold">Copy URL</button>
           </div>
           <div id="cronUrlBox" class="mono text-xs text-emerald-300 break-all bg-slate-950 p-3 rounded-lg border border-slate-800">
@@ -1258,6 +1262,23 @@
 
       renderStates(data.scannerStates || []);
       renderAlerts(data.alerts || []);
+
+      const cronBox = document.getElementById('cronStatusBox');
+      if (cronBox) {
+        if (data.lastCronScanAt) {
+          const ageSec = Math.max(0, Math.round((Date.now() - new Date(data.lastCronScanAt).getTime()) / 1000));
+          const stale = ageSec > 180;
+          cronBox.className = stale
+            ? 'rounded-xl p-3.5 text-xs border bg-amber-500/10 border-amber-500/40 text-amber-200'
+            : 'rounded-xl p-3.5 text-xs border bg-emerald-500/10 border-emerald-500/40 text-emerald-200';
+          cronBox.innerHTML = stale
+            ? `<strong>Cron Ping Delayed:</strong> Last <code>/api/scan</code> cron ping was <strong>${Math.round(ageSec / 60)}m ago</strong> (${new Date(data.lastCronScanAt).toLocaleString()}). Check <a href="https://cron-job.org/" target="_blank" rel="noopener noreferrer" class="underline">cron-job.org</a> is enabled and pointing to the <code>/api/scan?token=...</code> URL below.`
+            : `<strong>24/7 Cron Connected:</strong> Last <code>/api/scan</code> ping received <strong>${ageSec}s ago</strong> (${new Date(data.lastCronScanAt).toLocaleTimeString()}).`;
+        } else {
+          cronBox.className = 'rounded-xl p-3.5 text-xs border bg-rose-500/10 border-rose-500/40 text-rose-200';
+          cronBox.innerHTML = '<strong>Waiting for First <code>/api/scan</code> Cron Ping:</strong> Make sure your job on <a href="https://cron-job.org/" target="_blank" rel="noopener noreferrer" class="underline">cron-job.org</a> uses the <code>/api/scan?token=...</code> URL below (not just <code>/</code>) and is enabled.';
+        }
+      }
     }
 
     document.getElementById('unlockPinBtn').addEventListener('click', async () => {
