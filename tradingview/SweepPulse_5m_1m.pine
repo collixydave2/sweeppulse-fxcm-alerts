@@ -58,6 +58,9 @@ type SetupDrawing
     line  tpLn
     box   riskBox
     box   rewardBox
+    label entryLbl
+    label slLbl
+    label tpLbl
 
 // ============================================================================
 // 5M LIQUIDITY SWEEP ENGINE (NON-REPAINTING ON 5M BAR CLOSE)
@@ -280,10 +283,14 @@ if barstate.isconfirmed
                 line.set_x2(tr.entryLn, rightT)
                 line.set_x2(tr.slLn, rightT)
                 box.set_right(tr.riskBox, rightT)
+                label.set_x(tr.entryLbl, rightT)
+                label.set_x(tr.slLbl, rightT)
                 if not na(tr.tpLn)
                     line.set_x2(tr.tpLn, rightT)
                 if not na(tr.rewardBox)
                     box.set_right(tr.rewardBox, rightT)
+                if not na(tr.tpLbl)
+                    label.set_x(tr.tpLbl, rightT)
 
                 if tr.phase == 1 and bar1mIdx > tr.chochBar1m
                     bool invalidatedBeforeFill = tr.isLong ? (l1 < tr.slPrice) : (h1 > tr.slPrice)
@@ -295,8 +302,10 @@ if barstate.isconfirmed
                             line.delete(tr.tpLn)
                         if not na(tr.rewardBox)
                             box.delete(tr.rewardBox)
+                        if not na(tr.tpLbl)
+                            label.delete(tr.tpLbl)
                         if showOutcomes
-                            label.new(x=drawTime, y=tr.entryPrice, text=invalidatedBeforeFill ? "SL BEFORE FILL" : "EXPIRED", xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.gray, 25), textcolor=color.white, size=size.tiny)
+                            label.new(x=drawTime, y=tr.entryPrice, text=invalidatedBeforeFill ? "INV" : "EXP", tooltip=invalidatedBeforeFill ? "SL Hit Before 50% Fill" : "Expired Before 50% Fill", xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.gray, 25), textcolor=color.white, size=size.tiny)
                         array.remove(activeTrades, idx)
                     else
                         bool tapped = tr.isLong ? (l1 <= tr.entryPrice) : (h1 >= tr.entryPrice)
@@ -310,7 +319,8 @@ if barstate.isconfirmed
                                 bearTap50Fired := true
                             lastTapEntry := tr.entryPrice
                             lastTapSL    := tr.slPrice
-                            label.new(x=drawTime, y=tr.entryPrice, text=(tr.isLong ? "LONG" : "SHORT") + " 50% FILLED\n@ " + str.tostring(tr.entryPrice, format.mintick), xloc=xloc.bar_time, style=tr.isLong ? label.style_label_up : label.style_label_down, color=entryColor, textcolor=color.black, size=size.tiny)
+                            [fDist, fLots] = f_calcLots(tr.entryPrice, tr.slPrice)
+                            label.new(x=drawTime, y=tr.entryPrice, text="50%", tooltip=(tr.isLong ? "LONG" : "SHORT") + " 50% Filled @ " + str.tostring(tr.entryPrice, format.mintick) + " | Lots: " + str.tostring(fLots, "#.##"), xloc=xloc.bar_time, style=tr.isLong ? label.style_label_up : label.style_label_down, color=entryColor, textcolor=color.black, size=size.tiny)
 
                 else if tr.phase == 2 and bar1mIdx > tr.fillBar1m
                     bool hitSL = tr.isLong ? (l1 <= tr.slPrice) : (h1 >= tr.slPrice)
@@ -319,13 +329,13 @@ if barstate.isconfirmed
                         totalLosses += 1
                         netR -= 1.0
                         if showOutcomes
-                            label.new(x=drawTime, y=tr.slPrice, text="LOSS -1R", xloc=xloc.bar_time, style=tr.isLong ? label.style_label_up : label.style_label_down, color=bearColor, textcolor=color.white, size=size.tiny)
+                            label.new(x=drawTime, y=tr.slPrice, text="-1R", tooltip="SL Hit (-1R) @ " + str.tostring(tr.slPrice, format.mintick), xloc=xloc.bar_time, style=tr.isLong ? label.style_label_up : label.style_label_down, color=bearColor, textcolor=color.white, size=size.tiny)
                         array.remove(activeTrades, idx)
                     else if hitTP
                         totalWins += 1
                         netR += targetRR
                         if showOutcomes
-                            label.new(x=drawTime, y=tr.tpPrice, text="WIN +" + str.tostring(targetRR, "#.#") + "R", xloc=xloc.bar_time, style=tr.isLong ? label.style_label_down : label.style_label_up, color=bullColor, textcolor=color.white, size=size.tiny)
+                            label.new(x=drawTime, y=tr.tpPrice, text="+" + str.tostring(targetRR, "#.#") + "R", tooltip="TP Hit (+" + str.tostring(targetRR, "#.#") + "R) @ " + str.tostring(tr.tpPrice, format.mintick), xloc=xloc.bar_time, style=tr.isLong ? label.style_label_down : label.style_label_up, color=bullColor, textcolor=color.white, size=size.tiny)
                         array.remove(activeTrades, idx)
 
         // 3. Arm confirmed 5m Sweep at start of new 5m period (strictly respecting single setup lock)
@@ -354,7 +364,9 @@ if barstate.isconfirmed
                 bullSweepTime  := drawTime
                 if showSweptLines and not na(rawSweptLowTime)
                     line.new(x1=rawSweptLowTime, y1=rawSweptLowLvl, x2=drawTime, y2=rawSweptLowLvl, xloc=xloc.bar_time, color=color.new(sweepColor, 20), style=line.style_dotted, width=1)
-                label.new(x=drawTime, y=rawSweepLow, text="5m Sweep Low\n" + str.tostring(rawSweptLowLvl, format.mintick), xloc=xloc.bar_time, style=label.style_label_up, color=color.new(sweepColor, 15), textcolor=color.white, size=size.tiny)
+                int swMid = not na(rawSweptLowTime) ? int(math.round((rawSweptLowTime + drawTime) / 2.0)) : drawTime
+                float swY = not na(rawSweptLowTime) ? rawSweptLowLvl : rawSweepLow
+                label.new(x=swMid, y=swY, text="5m SSL", tooltip="5m Sell-Side Liquidity Sweep @ " + str.tostring(rawSweptLowLvl, format.mintick) + " | Wick Low: " + str.tostring(rawSweepLow, format.mintick), xloc=xloc.bar_time, style=label.style_label_up, color=color.new(color.black, 100), textcolor=sweepColor, size=size.small)
 
             if canArmBear and (not singleActiveSetup or not bullWaitChoch)
                 bearWaitChoch  := true
@@ -366,7 +378,9 @@ if barstate.isconfirmed
                 bearSweepTime  := drawTime
                 if showSweptLines and not na(rawSweptHighTime)
                     line.new(x1=rawSweptHighTime, y1=rawSweptHighLvl, x2=drawTime, y2=rawSweptHighLvl, xloc=xloc.bar_time, color=color.new(sweepColor, 20), style=line.style_dotted, width=1)
-                label.new(x=drawTime, y=rawSweepHigh, text="5m Sweep High\n" + str.tostring(rawSweptHighLvl, format.mintick), xloc=xloc.bar_time, style=label.style_label_down, color=color.new(sweepColor, 15), textcolor=color.white, size=size.tiny)
+                int swMid = not na(rawSweptHighTime) ? int(math.round((rawSweptHighTime + drawTime) / 2.0)) : drawTime
+                float swY = not na(rawSweptHighTime) ? rawSweptHighLvl : rawSweepHigh
+                label.new(x=swMid, y=swY, text="5m BSL", tooltip="5m Buy-Side Liquidity Sweep @ " + str.tostring(rawSweptHighLvl, format.mintick) + " | Wick High: " + str.tostring(rawSweepHigh, format.mintick), xloc=xloc.bar_time, style=label.style_label_down, color=color.new(color.black, 100), textcolor=sweepColor, size=size.small)
 
         // 4. Check 1m CHoCH confirmation (1m body close beyond MSS line)
         bool lockedByActive = singleActiveSetup and array.size(activeTrades) > 0
@@ -394,17 +408,24 @@ if barstate.isconfirmed
                 latestBullSL    := sl
                 latestBullMss   := bullMssLine
 
-                int xEnd = drawTime + tfStepMs
-                mssL  = line.new(x1=bullSweepTime, y1=bullMssLine, x2=drawTime, y2=bullMssLine, xloc=xloc.bar_time, color=bullColor, width=2, style=line.style_solid)
+                int mssX2  = bullSweepTime == drawTime ? drawTime + tfStepMs : drawTime
+                int mssMid = int(math.round((bullSweepTime + mssX2) / 2.0))
+                int xEnd   = drawTime + tfStepMs
+                string bTip = "LONG CHoCH @ " + str.tostring(bullMssLine, format.mintick) + "\n50% E: " + str.tostring(e50, format.mintick) + "\nSL: " + str.tostring(sl, format.mintick) + "\nTP (" + str.tostring(targetRR, "#.#") + "R): " + str.tostring(tp, format.mintick) + "\nLots ($" + str.tostring(riskUsd, "#.##") + "): " + str.tostring(bLots, "#.##")
+
+                mssL  = line.new(x1=bullSweepTime, y1=bullMssLine, x2=mssX2, y2=bullMssLine, xloc=xloc.bar_time, color=bullColor, width=2, style=line.style_solid)
                 entL  = line.new(x1=drawTime, y1=e50, x2=xEnd, y2=e50, xloc=xloc.bar_time, color=entryColor, width=2, style=line.style_dashed)
                 slL   = line.new(x1=drawTime, y1=sl,  x2=xEnd, y2=sl,  xloc=xloc.bar_time, color=bearColor,  width=1, style=line.style_dotted)
                 tpL   = showTpBoxes ? line.new(x1=drawTime, y1=tp, x2=xEnd, y2=tp, xloc=xloc.bar_time, color=color.new(bullColor, 20), width=1, style=line.style_dashed) : line(na)
                 rBox  = box.new(left=drawTime, top=e50, right=xEnd, bottom=sl,  xloc=xloc.bar_time, border_color=color.new(bearColor, 65), bgcolor=color.new(bearColor, 90))
                 rwBox = showTpBoxes ? box.new(left=drawTime, top=tp, right=xEnd, bottom=e50, xloc=xloc.bar_time, border_color=color.new(bullColor, 65), bgcolor=color.new(bullColor, 92)) : box(na)
 
-                label.new(x=drawTime, y=bullMssLine, text="LONG CHoCH\n50%: " + str.tostring(e50, format.mintick) + "\nSL: " + str.tostring(sl, format.mintick) + "\nLots ($" + str.tostring(riskUsd, "#.##") + "): " + str.tostring(bLots, "#.##"), xloc=xloc.bar_time, style=label.style_label_down, color=bullColor, textcolor=color.white, size=size.tiny)
+                label.new(x=mssMid, y=bullMssLine, text="CHoCH", tooltip=bTip, xloc=xloc.bar_time, style=label.style_label_down, color=color.new(color.black, 100), textcolor=bullColor, size=size.small)
+                entLbl = label.new(x=xEnd, y=e50, text="50% (" + str.tostring(bLots, "#.##") + "L)", tooltip=bTip, xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.black, 100), textcolor=entryColor, size=size.tiny)
+                slLbl  = label.new(x=xEnd, y=sl,  text="SL", tooltip="Stop Loss @ " + str.tostring(sl, format.mintick), xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.black, 100), textcolor=bearColor, size=size.tiny)
+                tpLbl  = showTpBoxes ? label.new(x=xEnd, y=tp, text="TP " + str.tostring(targetRR, "#.#") + "R", tooltip="Take Profit @ " + str.tostring(tp, format.mintick), xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.black, 100), textcolor=bullColor, size=size.tiny) : label(na)
 
-                array.push(activeTrades, SetupDrawing.new(true, 1, bar1mIdx, int(na), e50, sl, tp, bullMssLine, mssL, entL, slL, tpL, rBox, rwBox))
+                array.push(activeTrades, SetupDrawing.new(true, 1, bar1mIdx, int(na), e50, sl, tp, bullMssLine, mssL, entL, slL, tpL, rBox, rwBox, entLbl, slLbl, tpLbl))
 
         if bearWaitChoch and (not singleActiveSetup or array.size(activeTrades) == 0)
             if h1 > bearSweepHigh or (bar1mIdx - bearSweep1mIdx > maxChochWaitBars)
@@ -426,17 +447,24 @@ if barstate.isconfirmed
                 latestBearSL    := sl
                 latestBearMss   := bearMssLine
 
-                int xEnd = drawTime + tfStepMs
-                mssL  = line.new(x1=bearSweepTime, y1=bearMssLine, x2=drawTime, y2=bearMssLine, xloc=xloc.bar_time, color=bearColor, width=2, style=line.style_solid)
+                int mssX2  = bearSweepTime == drawTime ? drawTime + tfStepMs : drawTime
+                int mssMid = int(math.round((bearSweepTime + mssX2) / 2.0))
+                int xEnd   = drawTime + tfStepMs
+                string sTip = "SHORT CHoCH @ " + str.tostring(bearMssLine, format.mintick) + "\n50% E: " + str.tostring(e50, format.mintick) + "\nSL: " + str.tostring(sl, format.mintick) + "\nTP (" + str.tostring(targetRR, "#.#") + "R): " + str.tostring(tp, format.mintick) + "\nLots ($" + str.tostring(riskUsd, "#.##") + "): " + str.tostring(sLots, "#.##")
+
+                mssL  = line.new(x1=bearSweepTime, y1=bearMssLine, x2=mssX2, y2=bearMssLine, xloc=xloc.bar_time, color=bearColor, width=2, style=line.style_solid)
                 entL  = line.new(x1=drawTime, y1=e50, x2=xEnd, y2=e50, xloc=xloc.bar_time, color=entryColor, width=2, style=line.style_dashed)
-                slL   = line.new(x1=drawTime, y1=sl,  x2=xEnd, y2=sl,  xloc=xloc.bar_time, color=bullColor,  width=1, style=line.style_dotted)
+                slL   = line.new(x1=drawTime, y1=sl,  x2=xEnd, y2=sl,  xloc=xloc.bar_time, color=bearColor,  width=1, style=line.style_dotted)
                 tpL   = showTpBoxes ? line.new(x1=drawTime, y1=tp, x2=xEnd, y2=tp, xloc=xloc.bar_time, color=color.new(bullColor, 20), width=1, style=line.style_dashed) : line(na)
                 rBox  = box.new(left=drawTime, top=sl,  right=xEnd, bottom=e50, xloc=xloc.bar_time, border_color=color.new(bearColor, 65), bgcolor=color.new(bearColor, 90))
                 rwBox = showTpBoxes ? box.new(left=drawTime, top=e50, right=xEnd, bottom=tp, xloc=xloc.bar_time, border_color=color.new(bullColor, 65), bgcolor=color.new(bullColor, 92)) : box(na)
 
-                label.new(x=drawTime, y=bearMssLine, text="SHORT CHoCH\n50%: " + str.tostring(e50, format.mintick) + "\nSL: " + str.tostring(sl, format.mintick) + "\nLots ($" + str.tostring(riskUsd, "#.##") + "): " + str.tostring(sLots, "#.##"), xloc=xloc.bar_time, style=label.style_label_up, color=bearColor, textcolor=color.white, size=size.tiny)
+                label.new(x=mssMid, y=bearMssLine, text="CHoCH", tooltip=sTip, xloc=xloc.bar_time, style=label.style_label_up, color=color.new(color.black, 100), textcolor=bearColor, size=size.small)
+                entLbl = label.new(x=xEnd, y=e50, text="50% (" + str.tostring(sLots, "#.##") + "L)", tooltip=sTip, xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.black, 100), textcolor=entryColor, size=size.tiny)
+                slLbl  = label.new(x=xEnd, y=sl,  text="SL", tooltip="Stop Loss @ " + str.tostring(sl, format.mintick), xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.black, 100), textcolor=bearColor, size=size.tiny)
+                tpLbl  = showTpBoxes ? label.new(x=xEnd, y=tp, text="TP " + str.tostring(targetRR, "#.#") + "R", tooltip="Take Profit @ " + str.tostring(tp, format.mintick), xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.black, 100), textcolor=bullColor, size=size.tiny) : label(na)
 
-                array.push(activeTrades, SetupDrawing.new(false, 1, bar1mIdx, int(na), e50, sl, tp, bearMssLine, mssL, entL, slL, tpL, rBox, rwBox))
+                array.push(activeTrades, SetupDrawing.new(false, 1, bar1mIdx, int(na), e50, sl, tp, bearMssLine, mssL, entL, slL, tpL, rBox, rwBox, entLbl, slLbl, tpLbl))
 
 // ============================================================================
 // PLOTS & ALERTS
