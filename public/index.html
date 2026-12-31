@@ -430,18 +430,30 @@
       return h;
     }
 
+    const LS_CONFIG_KEY = 'sweeppulse_config_v1';
+    const LS_CALC_KEY = 'sweeppulse_calc_v1';
+    const LS_TAB_KEY = 'sweeppulse_tab_v1';
+
+    function activateTab(target) {
+      if (!document.getElementById(`tab-${target}`)) return;
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        b.className = b.dataset.tab === target
+          ? 'tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-slate-950'
+          : 'tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800';
+      });
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+      document.getElementById(`tab-${target}`).classList.remove('hidden');
+      try { localStorage.setItem(LS_TAB_KEY, target); } catch {}
+    }
+
     // Tabs
     document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach((b) => {
-          b.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800';
-        });
-        btn.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-slate-950';
-        const target = btn.dataset.tab;
-        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
-        document.getElementById(`tab-${target}`).classList.remove('hidden');
-      });
+      btn.addEventListener('click', () => activateTab(btn.dataset.tab));
     });
+    try {
+      const savedTab = localStorage.getItem(LS_TAB_KEY);
+      if (savedTab) activateTab(savedTab);
+    } catch {}
 
     // Pine Script loader
     fetch('/api/pinescript').then((r) => r.text()).then((code) => {
@@ -465,6 +477,47 @@
     const calcSlPrice = document.getElementById('calcSlPrice');
     const calcBalance = document.getElementById('calcBalance');
     const calcRiskPct = document.getElementById('calcRiskPct');
+
+    function saveCalcLocal() {
+      try {
+        localStorage.setItem(LS_CALC_KEY, JSON.stringify({
+          symbol: calcSymbol.value,
+          preset: calcPreset.value,
+          pointValue: calcPointValue.value,
+          riskUsd: calcRiskUsd.value,
+          slMode: calcSlMode.value,
+          slDistance: calcSlDistance.value,
+          entryPrice: calcEntryPrice.value,
+          slPrice: calcSlPrice.value,
+          balance: calcBalance.value,
+          riskPct: calcRiskPct.value,
+        }));
+      } catch {}
+    }
+
+    function restoreCalcLocal() {
+      try {
+        const raw = localStorage.getItem(LS_CALC_KEY);
+        if (!raw) return;
+        const c = JSON.parse(raw);
+        if (c.symbol) calcSymbol.value = c.symbol;
+        if (c.preset) calcPreset.value = c.preset;
+        if (c.pointValue) calcPointValue.value = c.pointValue;
+        if (c.riskUsd) calcRiskUsd.value = c.riskUsd;
+        if (c.slMode) {
+          calcSlMode.value = c.slMode;
+          const isPrices = c.slMode === 'prices';
+          document.getElementById('calcDistWrap').classList.toggle('hidden', isPrices);
+          document.getElementById('calcEntryWrap').classList.toggle('hidden', !isPrices);
+          document.getElementById('calcSlPriceWrap').classList.toggle('hidden', !isPrices);
+        }
+        if (c.slDistance != null) calcSlDistance.value = c.slDistance;
+        if (c.entryPrice != null) calcEntryPrice.value = c.entryPrice;
+        if (c.slPrice != null) calcSlPrice.value = c.slPrice;
+        if (c.balance != null) calcBalance.value = c.balance;
+        if (c.riskPct != null) calcRiskPct.value = c.riskPct;
+      } catch {}
+    }
 
     function recalcLots() {
       const sym = calcSymbol.value;
@@ -496,6 +549,7 @@
         outPips.textContent = 'SL: --';
         outTp2.textContent = '--';
         outTp3.textContent = '--';
+        saveCalcLocal();
         return;
       }
 
@@ -518,6 +572,7 @@
         outTp2.textContent = '--';
         outTp3.textContent = '--';
       }
+      saveCalcLocal();
     }
 
     calcPreset.addEventListener('change', () => {
@@ -576,11 +631,41 @@
       recalcLots();
       document.getElementById('lotCalcCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+    restoreCalcLocal();
     recalcLots();
 
     // =========================================================================
     // CONFIG & STATE MANAGEMENT
     // =========================================================================
+    function hasConfiguredChannels(cfg) {
+      const ch = cfg?.channels || {};
+      return Boolean(
+        ch.telegramBotToken || ch.telegramChatId ||
+        ch.discordWebhookUrl || ch.ntfyTopic ||
+        ch.emailTo || ch.resendApiKey || ch.smtpUser
+      );
+    }
+
+    function saveConfigLocal(cfg) {
+      try {
+        if (!cfg) return;
+        const ch = cfg.channels || {};
+        if ([cfg.cronToken, ch.telegramBotToken, ch.discordWebhookUrl, ch.resendApiKey, ch.smtpPass].includes('********')) {
+          return;
+        }
+        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify(cfg));
+      } catch {}
+    }
+
+    function loadConfigLocal() {
+      try {
+        const raw = localStorage.getItem(LS_CONFIG_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
     function updateCronAndEnvDisplay(cfg) {
       const box = document.getElementById('cronUrlBox');
       if (cfg?.cronToken && cfg.cronToken !== '********') {
@@ -623,7 +708,9 @@
       document.getElementById('cfgRiskUsd').value = cfg.riskUsd ?? 100;
       document.getElementById('cfgXauContract').value = cfg.xauContractValue ?? 100;
       document.getElementById('cfgNasContract').value = cfg.nasContractValue ?? 1;
-      calcRiskUsd.value = cfg.riskUsd ?? 100;
+      if (!localStorage.getItem(LS_CALC_KEY)) {
+        calcRiskUsd.value = cfg.riskUsd ?? 100;
+      }
 
       const syms = cfg.symbols || ['XAUUSD', 'NAS100'];
       document.getElementById('symXau').checked = syms.includes('XAUUSD');
@@ -657,6 +744,7 @@
       if (symbols.length === 0) symbols.push('XAUUSD');
 
       return {
+        cronToken: currentConfig?.cronToken && currentConfig.cronToken !== '********' ? currentConfig.cronToken : undefined,
         enabled: document.getElementById('cfgEnabled').checked,
         symbols,
         htfPivotLen: parseInt(document.getElementById('cfgHtfPivot').value || '3', 10),
@@ -685,6 +773,18 @@
         },
       };
     }
+
+    // Auto-save form drafts locally on every keystroke/toggle so refreshing never wipes inputs
+    document.getElementById('settingsForm').addEventListener('input', () => {
+      const draft = readConfigForm();
+      saveConfigLocal(draft);
+      updateCronAndEnvDisplay(draft);
+    });
+    document.getElementById('settingsForm').addEventListener('change', () => {
+      const draft = readConfigForm();
+      saveConfigLocal(draft);
+      updateCronAndEnvDisplay(draft);
+    });
 
     function renderStates(docs) {
       for (const s of docs) {
@@ -759,16 +859,48 @@
       });
     }
 
-    async function refreshState() {
-      const res = await fetch('/api/state', { headers: apiHeaders() });
+    async function refreshState({ restoreLocalIfEmpty = false } = {}) {
+      const res = await fetch('/api/state', { headers: apiHeaders(), cache: 'no-store' });
       const data = await res.json();
       if (data.requiresPin && !data.unlocked) {
         document.getElementById('pinControls').classList.remove('hidden');
       } else {
         document.getElementById('pinControls').classList.add('hidden');
       }
-      currentConfig = data.config;
-      fillConfigForm(data.config);
+
+      const localCfg = loadConfigLocal();
+      const canEdit = !data.requiresPin || data.unlocked;
+
+      if (restoreLocalIfEmpty && canEdit && !hasConfiguredChannels(data.config) && localCfg) {
+        // Server restarted (e.g. Render deploy/sleep) and wiped ephemeral disk; restore & re-sync!
+        const mergedRestore = {
+          ...data.config,
+          ...localCfg,
+          cronToken: data.config?.cronToken || localCfg.cronToken,
+          channels: { ...(data.config?.channels || {}), ...(localCfg.channels || {}) },
+        };
+        currentConfig = mergedRestore;
+        fillConfigForm(mergedRestore);
+        const syncRes = await fetch('/api/config', {
+          method: 'POST',
+          headers: apiHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(mergedRestore),
+        });
+        if (syncRes.ok) {
+          const synced = await syncRes.json();
+          currentConfig = synced.config;
+          fillConfigForm(currentConfig);
+          saveConfigLocal(currentConfig);
+          showToast('Restored your saved settings from browser storage and re-synced to server.', 'info');
+        }
+      } else {
+        currentConfig = data.config;
+        fillConfigForm(data.config);
+        if (canEdit && hasConfiguredChannels(data.config)) {
+          saveConfigLocal(data.config);
+        }
+      }
+
       renderStates(data.scannerStates || []);
       renderAlerts(data.alerts || []);
     }
@@ -776,7 +908,7 @@
     document.getElementById('unlockPinBtn').addEventListener('click', async () => {
       dashboardPin = document.getElementById('pinInput').value.trim();
       sessionStorage.setItem('sweeppulse_pin', dashboardPin);
-      await refreshState();
+      await refreshState({ restoreLocalIfEmpty: true });
       showToast('Dashboard PIN updated.', 'info');
     });
 
@@ -804,6 +936,7 @@
 
     async function saveConfig() {
       const payload = readConfigForm();
+      saveConfigLocal(payload);
       const res = await fetch('/api/config', {
         method: 'POST',
         headers: apiHeaders({ 'Content-Type': 'application/json' }),
@@ -816,10 +949,11 @@
         return false;
       }
       currentConfig = data.config;
+      saveConfigLocal(currentConfig);
       updateCronAndEnvDisplay(currentConfig);
       calcRiskUsd.value = currentConfig.riskUsd ?? 100;
       recalcLots();
-      const msg = 'Settings saved! Copy the .env block in the 24/7 tab to persist across cloud restarts.';
+      const msg = 'Settings saved in browser & server! To keep them permanently on Render even after server restarts, copy the .env block in the 24/7 tab into Render -> Environment.';
       showToast(msg, 'success');
       showInlineStatus(msg, 'success');
       return true;
@@ -858,7 +992,7 @@
         }).join('');
         showToast(`Test dispatched → ${summary}`, hasError ? 'info' : 'success');
         showInlineStatus(`<div class="font-semibold mb-2">Test Alert Delivery Results:</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${badges}</div>`, hasError ? 'info' : 'success');
-        await refreshState();
+        await refreshState({ restoreLocalIfEmpty: false });
       } catch (err) {
         showToast(`Test error: ${err.message}`, 'error');
         showInlineStatus(`Test error: ${err.message}`, 'error');
@@ -880,7 +1014,7 @@
           r.ok ? `${r.symbol}: ${r.lastPrice} (${r.statusLabel})` : `${r.symbol}: ${r.error}`
         ).join(' • ');
         showToast(`Scan complete (${new Date().toLocaleTimeString()}): ${msg}`, 'success');
-        await refreshState();
+        await refreshState({ restoreLocalIfEmpty: false });
       } finally {
         btn.disabled = false;
         btn.textContent = 'Run Scan Now';
@@ -898,7 +1032,7 @@
       }
     });
 
-    refreshState();
+    refreshState({ restoreLocalIfEmpty: true });
   </script>
 </body>
 </html>

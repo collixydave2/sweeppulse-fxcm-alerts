@@ -249,6 +249,7 @@ app.get('/api/pinescript', (_req, res) => {
 });
 
 app.get('/api/state', (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const requiresPin = Boolean((process.env.DASHBOARD_PIN || '').trim());
   const unlocked = checkDashboardPin(req);
   res.json({
