@@ -262,7 +262,7 @@
               <input type="number" id="cfgMaxEntry" value="45" min="5" max="240" class="w-full rounded-lg px-3 py-2 text-sm" />
             </label>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-800">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-2 border-t border-slate-800">
             <label class="block space-y-1">
               <span class="text-slate-300">Alert Risk Amount ($/trade)</span>
               <input type="number" id="cfgRiskUsd" value="100" min="0" step="1" class="w-full rounded-lg px-3 py-2 text-sm mono" />
@@ -274,6 +274,10 @@
             <label class="block space-y-1">
               <span class="text-slate-300">NAS100 $ per 1.00 Pt (1.00 Lot)</span>
               <input type="number" id="cfgNasContract" value="1" min="0.01" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-slate-300">Target Take-Profit (R:R Multiple)</span>
+              <input type="number" id="cfgTargetRR" value="2.0" min="0.5" max="10" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
             </label>
           </div>
           <div class="flex flex-wrap gap-5 text-sm">
@@ -288,6 +292,9 @@
             </label>
             <label class="inline-flex items-center gap-2 cursor-pointer">
               <input type="checkbox" id="cfgShorts" checked class="rounded" /> Shorts
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-amber-300">
+              <input type="checkbox" id="cfgSingleSetup" checked class="rounded" /> Lock 1 Active Setup at a Time
             </label>
           </div>
         </div>
@@ -396,7 +403,7 @@
           <div>
             <h2 class="text-base font-bold text-white">TradingView Pine Script v6 (Free Plan Compatible)</h2>
             <p class="text-xs text-slate-400 mt-0.5">
-              Add this to your <strong>1m FX:XAUUSD</strong> or <strong>FX:NAS100</strong> chart in TradingView to draw 5m sweeps, 1m CHoCH lines, 50% entry boxes, and exact Lot Size labels visually.
+              Add this to your <strong>1m or 5m FX:XAUUSD / FX:NAS100</strong> chart in TradingView to draw 5m sweeps, 1m CHoCH lines, 50% entry boxes, and exact Lot Size labels on both timeframes with zero overlapping setups.
             </p>
           </div>
           <button id="copyPineBtn" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition">
@@ -685,6 +692,8 @@
         `MAX_ENTRY_WAIT_BARS=${cfg?.maxEntryWaitBars ?? 45}`,
         `ALLOW_LONGS=${cfg?.allowLongs !== false}`,
         `ALLOW_SHORTS=${cfg?.allowShorts !== false}`,
+        `SINGLE_ACTIVE_SETUP=${cfg?.singleActiveSetup !== false}`,
+        `TARGET_RR=${cfg?.targetRR ?? 2.0}`,
         `RISK_USD=${cfg?.riskUsd ?? 100}`,
         `XAU_CONTRACT_VALUE=${cfg?.xauContractValue ?? 100}`,
         `NAS_CONTRACT_VALUE=${cfg?.nasContractValue ?? 1}`,
@@ -714,6 +723,7 @@
       document.getElementById('cfgRiskUsd').value = cfg.riskUsd ?? 100;
       document.getElementById('cfgXauContract').value = cfg.xauContractValue ?? 100;
       document.getElementById('cfgNasContract').value = cfg.nasContractValue ?? 1;
+      document.getElementById('cfgTargetRR').value = cfg.targetRR ?? 2.0;
       if (!localStorage.getItem(LS_CALC_KEY)) {
         calcRiskUsd.value = cfg.riskUsd ?? 100;
       }
@@ -723,6 +733,7 @@
       document.getElementById('symNas').checked = syms.includes('NAS100');
       document.getElementById('cfgLongs').checked = cfg.allowLongs !== false;
       document.getElementById('cfgShorts').checked = cfg.allowShorts !== false;
+      document.getElementById('cfgSingleSetup').checked = cfg.singleActiveSetup !== false;
 
       const ch = cfg.channels || {};
       document.getElementById('tgEnabled').checked = Boolean(ch.telegramEnabled);
@@ -760,8 +771,10 @@
         riskUsd: Number(document.getElementById('cfgRiskUsd').value || 0),
         xauContractValue: Number(document.getElementById('cfgXauContract').value || 100),
         nasContractValue: Number(document.getElementById('cfgNasContract').value || 1),
+        targetRR: Number(document.getElementById('cfgTargetRR').value || 2.0),
         allowLongs: document.getElementById('cfgLongs').checked,
         allowShorts: document.getElementById('cfgShorts').checked,
+        singleActiveSetup: document.getElementById('cfgSingleSetup').checked,
         channels: {
           telegramEnabled: document.getElementById('tgEnabled').checked,
           telegramBotToken: document.getElementById('tgToken').value.trim(),

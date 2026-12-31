@@ -84,6 +84,36 @@ const tapRes = evaluateSetup({
 assert.equal(tapRes.events.length, 1, 'Should emit ENTRY_50_TAPPED');
 assert.equal(tapRes.events[0].eventType, 'ENTRY_50_TAPPED');
 assert.equal(tapRes.nextState.bullWait50, false, 'Should disarm after tap so no duplicates');
+assert.equal(tapRes.nextState.inTrade, true, 'Should lock active trade under singleActiveSetup');
+
+// Step 3b: Verify second overlapping sweep + CHoCH does NOT fire while Trade 1 is still active
+const bars5mWithSecondSweep = makeBars(t0, 300, [
+  [105, 106, 102, 103],
+  [103, 104, 100, 102],
+  [102, 105, 101, 104],
+  [104, 107, 103, 106],
+  [106, 106, 101, 102],
+  [102, 103, 98, 101.5], // sweep 1 -> Entry @ 101, SL @ 98, 2R TP @ 107
+  [101.5, 106, 101, 105],
+  [105, 105.5, 101.2, 104], // 5m pivot high/low chops above SL 98 and below TP 107
+  [104, 104.5, 101.1, 103],
+  [103, 103.5, 99.5, 102.5], // sweeps 101.1 while Trade 1 still open (98 < price < 107)
+  [102.5, 104, 102, 103.5],
+]);
+const bars1mWithSecondSweep = [...bars1m];
+for (let t = t0 + 2160; t <= t0 + 3060; t += 60) {
+  bars1mWithSecondSweep.push({ time: t, open: 102.5, high: 104.8, low: 101.5, close: 104.2, volume: 50 });
+}
+const lockedRes = evaluateSetup({
+  symbol: 'XAUUSD',
+  bars1m: bars1mWithSecondSweep,
+  bars5m: bars5mWithSecondSweep,
+  prevState: tapRes.nextState,
+  settings: { htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, targetRR: 2.0 },
+  nowSec: t0 + 3120,
+});
+assert.equal(lockedRes.events.length, 0, 'Should block overlapping second setups/entries while Trade 1 is open');
+assert.equal(lockedRes.nextState.inTrade, true, 'Trade 1 should remain active between SL 98 and 2R TP 107');
 
 // Step 4: Lot size calculator tests
 const goldCalc = calculateLotSize({ riskUsd: 100, slDistance: 3.5, usdPerPointPerLot: 100 });
