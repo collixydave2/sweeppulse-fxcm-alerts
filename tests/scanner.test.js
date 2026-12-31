@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { evaluateSetup } from '../lib/scanner.js';
 import { calculateLotSize } from '../lib/lotCalculator.js';
+import { resolveInstrument } from '../lib/marketData.js';
 
 function makeBars(startSec, stepSec, prices) {
   return prices.map(([open, high, low, close], i) => ({
@@ -310,6 +311,36 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
   assert.equal(invRes.events[0].eventType, 'SETUP_EXPIRED');
   assert.equal(invRes.events[0].expireReason, 'INVALIDATED_BEFORE_FILL');
   assert.equal(invRes.nextState.bullWait50, false);
+}
+
+// Test 7: Independent pair symbol resolution (XAGUSD, custom FX:EURUSD) and per-pair metadata on events
+{
+  const xag = resolveInstrument('XAGUSD', { ltfMinutes: 1 });
+  assert.equal(xag.tvSymbol, 'FX:XAGUSD');
+  assert.equal(xag.decimals, 3);
+
+  const eurusd = resolveInstrument('EURUSD', { ltfMinutes: 3 });
+  assert.equal(eurusd.tvSymbol, 'FX:EURUSD');
+  assert.equal(eurusd.decimals, 5);
+  assert.ok(eurusd.tvChartUrl.includes('interval=3'));
+
+  // Verify custom pair metadata (pair2, 5m/1m, 10R, 3 decimals) attaches cleanly to emitted events
+  const metaRes = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: [
+      ...bars1m.filter((b) => b.time <= t0 + 1860),
+      { time: t0 + 1920, open: 104.0, high: 104.0, low: 97.5, close: 97.8, volume: 50 },
+    ],
+    bars5m,
+    prevState: chochRes.nextState,
+    settings: { id: 'pair2', htfPivotLen: 1, ltfPivotLen: 1, htfMinutes: 5, ltfMinutes: 1, targetRR: 10, decimals: 3 },
+    nowSec: t0 + 1980,
+  });
+  assert.equal(metaRes.events.length, 1);
+  assert.equal(metaRes.events[0].pairId, 'pair2');
+  assert.equal(metaRes.events[0].htfMinutes, 5);
+  assert.equal(metaRes.events[0].ltfMinutes, 1);
+  assert.equal(metaRes.events[0].targetRR, 10);
 }
 
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');

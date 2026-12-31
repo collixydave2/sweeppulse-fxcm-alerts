@@ -21,10 +21,10 @@
         <div class="flex items-center gap-2.5 flex-wrap">
           <span class="inline-flex h-3 w-3 rounded-full bg-emerald-400 animate-pulse"></span>
           <h1 class="text-xl font-bold tracking-tight text-white">SweepPulse Alert Terminal</h1>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">FXCM Feed • 5m → 1m → 50%</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">FXCM Feed • Dual Independent Pairs</span>
         </div>
         <p class="text-sm text-slate-400 mt-1">
-          Monitors <strong class="text-slate-200">FX:XAUUSD</strong> (Gold) &amp; <strong class="text-slate-200">FX:NAS100</strong> 24/7 for 5m liquidity sweeps, 1m body-close CHoCH, 50% entries, and exact lot sizing.
+          Monitors <strong class="text-slate-200">2 independent pairs</strong> 24/7 with their own personal Sweep / Intrabar timeframes, R:R targets, quality rules, and lot sizing.
         </p>
       </div>
       <div id="pinControls" class="hidden flex items-center gap-2">
@@ -39,7 +39,7 @@
     <!-- Navigation Tabs -->
     <nav class="flex flex-wrap gap-2">
       <button data-tab="monitor" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-slate-950">Live Monitor &amp; Lot Calculator</button>
-      <button data-tab="channels" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800">Telegram / Discord / App / Email</button>
+      <button data-tab="channels" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800">Pair Rules &amp; Alert Channels</button>
       <button data-tab="automation" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800">24/7 Free Host &amp; Cron Setup</button>
       <button data-tab="pinescript" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800">TradingView Pine Script</button>
     </nav>
@@ -48,9 +48,9 @@
     <section id="tab-monitor" class="tab-panel space-y-6">
       <div class="glass rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 class="text-base font-semibold text-white">Live Market State (FXCM 5m + 1m)</h2>
+          <h2 class="text-base font-semibold text-white">Live Market State (Independent Pair Timeframes)</h2>
           <p class="text-xs text-slate-400 mt-0.5">
-            Click <strong>Run Scan Now</strong> to fetch live FXCM candles immediately, or configure 1-minute background checks in the 24/7 tab.
+            Click <strong>Run Scan Now</strong> to fetch live FXCM candles immediately using each pair's personal timeframes.
           </p>
         </div>
         <div class="flex items-center gap-2.5">
@@ -66,16 +66,19 @@
 
       <!-- Instrument Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="glass rounded-2xl p-5 space-y-3" data-sym="XAUUSD">
-          <div class="flex items-center justify-between">
+        <div class="glass rounded-2xl p-5 space-y-3" data-pair-id="pair1">
+          <div class="flex items-center justify-between gap-2">
             <div>
-              <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Gold Spot</span>
-              <h3 class="text-lg font-bold text-white">FX:XAUUSD</h3>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold card-slot-tag">Pair 1</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">5m / 1m</span>
+              </div>
+              <h3 class="text-lg font-bold text-white card-title">FX:XAUUSD</h3>
             </div>
             <div class="flex items-center gap-2">
               <button type="button" class="calc-fill-btn hidden text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">Calc Lot</button>
               <a href="https://www.tradingview.com/chart/?symbol=FX%3AXAUUSD&interval=1" target="_blank" rel="noopener noreferrer"
-                 class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Chart ↗</a>
+                 class="card-chart-link text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Chart ↗</a>
             </div>
           </div>
           <div class="grid grid-cols-2 gap-2 text-xs">
@@ -84,7 +87,7 @@
               <div class="text-base font-bold text-white mono state-price">--</div>
             </div>
             <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
-              <div class="text-slate-400">5m Pool (High / Low)</div>
+              <div class="text-slate-400 state-pool-label">5m Pool (High / Low)</div>
               <div class="text-sm font-semibold text-slate-200 mono state-pools">-- / --</div>
             </div>
           </div>
@@ -95,16 +98,19 @@
           </div>
         </div>
 
-        <div class="glass rounded-2xl p-5 space-y-3" data-sym="NAS100">
-          <div class="flex items-center justify-between">
+        <div class="glass rounded-2xl p-5 space-y-3" data-pair-id="pair2">
+          <div class="flex items-center justify-between gap-2">
             <div>
-              <span class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Nasdaq 100</span>
-              <h3 class="text-lg font-bold text-white">FX:NAS100</h3>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs uppercase tracking-wider text-sky-400 font-semibold card-slot-tag">Pair 2</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">5m / 1m</span>
+              </div>
+              <h3 class="text-lg font-bold text-white card-title">FX:NAS100</h3>
             </div>
             <div class="flex items-center gap-2">
               <button type="button" class="calc-fill-btn hidden text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">Calc Lot</button>
               <a href="https://www.tradingview.com/chart/?symbol=FX%3ANAS100&interval=1" target="_blank" rel="noopener noreferrer"
-                 class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Chart ↗</a>
+                 class="card-chart-link text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Chart ↗</a>
             </div>
           </div>
           <div class="grid grid-cols-2 gap-2 text-xs">
@@ -113,7 +119,7 @@
               <div class="text-base font-bold text-white mono state-price">--</div>
             </div>
             <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
-              <div class="text-slate-400">5m Pool (High / Low)</div>
+              <div class="text-slate-400 state-pool-label">5m Pool (High / Low)</div>
               <div class="text-sm font-semibold text-slate-200 mono state-pools">-- / --</div>
             </div>
           </div>
@@ -140,17 +146,19 @@
             <span class="text-slate-300">Instrument</span>
             <select id="calcSymbol" class="w-full rounded-lg px-3 py-2 text-sm">
               <option value="XAUUSD">Gold (FX:XAUUSD)</option>
+              <option value="XAGUSD">Silver (FX:XAGUSD)</option>
               <option value="NAS100">Nasdaq 100 (FX:NAS100)</option>
+              <option value="CUSTOM">Custom Pair</option>
             </select>
           </label>
           <label class="block space-y-1">
             <span class="text-slate-300">Broker Contract Spec</span>
             <select id="calcPreset" class="w-full rounded-lg px-3 py-2 text-sm">
-              <option value="100">Gold Standard MT4/MT5 (100 oz = $100/pt)</option>
-              <option value="1_xau">Gold FXCM Trading Station (1 oz = $1/pt)</option>
-              <option value="1_nas">NAS100 CFD (1 contract = $1/pt)</option>
-              <option value="10">NAS100 CFD (10 contracts = $10/pt)</option>
-              <option value="0.1">NAS100 FXCM Micronized ($0.10/pt)</option>
+              <option value="100">Standard Metals/FX ($100/pt)</option>
+              <option value="5000">Silver Standard 5,000 oz ($5000/pt)</option>
+              <option value="1_xau">FXCM 1 Unit ($1/pt)</option>
+              <option value="10">NAS100 CFD ($10/pt)</option>
+              <option value="0.1">FXCM Micronized ($0.10/pt)</option>
               <option value="20">NQ E-Mini Futures ($20/pt)</option>
               <option value="custom">Custom Value</option>
             </select>
@@ -175,15 +183,15 @@
           </label>
           <label class="block space-y-1" id="calcDistWrap">
             <span class="text-slate-300">SL Size (e.g. 3.50 Gold or 25.0 NAS100)</span>
-            <input type="number" id="calcSlDistance" value="3.50" step="0.01" min="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+            <input type="number" id="calcSlDistance" value="3.50" step="0.001" min="0.0001" class="w-full rounded-lg px-3 py-2 text-sm mono" />
           </label>
           <label class="block space-y-1 hidden" id="calcEntryWrap">
             <span class="text-slate-300">Entry Price (50% Level)</span>
-            <input type="number" id="calcEntryPrice" placeholder="e.g. 3558.50" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+            <input type="number" id="calcEntryPrice" placeholder="e.g. 3558.50" step="0.00001" class="w-full rounded-lg px-3 py-2 text-sm mono" />
           </label>
           <label class="block space-y-1 hidden" id="calcSlPriceWrap">
             <span class="text-slate-300">Stop Loss Price (Sweep Extreme)</span>
-            <input type="number" id="calcSlPrice" placeholder="e.g. 3555.00" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+            <input type="number" id="calcSlPrice" placeholder="e.g. 3555.00" step="0.00001" class="w-full rounded-lg px-3 py-2 text-sm mono" />
           </label>
           <label class="block space-y-1">
             <span class="text-slate-300">Optional: Balance &amp; Risk % Helper</span>
@@ -211,9 +219,9 @@
             <div class="text-[11px] text-slate-500">1:2 Risk-to-Reward</div>
           </div>
           <div>
-            <div class="text-xs text-slate-400">5R Target Price</div>
+            <div class="text-xs text-slate-400" id="calcOutTp5Label">5R Target Price</div>
             <div id="calcOutTp3" class="text-base font-bold text-sky-300 mono">--</div>
-            <div class="text-[11px] text-slate-500">1:5 Risk-to-Reward</div>
+            <div class="text-[11px] text-slate-500" id="calcOutTp5Sub">1:5 Risk-to-Reward</div>
           </div>
         </div>
       </div>
@@ -222,7 +230,7 @@
       <div class="glass rounded-2xl p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-semibold text-white">Recent Triggered Alerts</h3>
-          <span class="text-xs text-slate-400">Shows 1m CHoCH confirmations, 50% entry taps &amp; test alerts</span>
+          <span class="text-xs text-slate-400">Shows CHoCH confirmations, 50% entry taps, expired setups &amp; test alerts</span>
         </div>
         <div id="alertsList" class="space-y-2 text-sm text-slate-400">
           No alerts recorded yet.
@@ -233,92 +241,18 @@
     <!-- TAB 2: ALERT CHANNELS & STRATEGY RULES -->
     <section id="tab-channels" class="tab-panel hidden space-y-6">
       <form id="settingsForm" class="space-y-6">
-        <div class="glass rounded-2xl p-5 space-y-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="text-base font-semibold text-white">Setup Rules &amp; Alert Risk Settings</h2>
-              <p class="text-xs text-slate-400">5m Wick Sweep (closes back inside) → 1m Body-Close CHoCH → 50% Limit &amp; Tap Alert</p>
-            </div>
-            <label class="inline-flex items-center gap-2 text-sm font-medium text-emerald-300 cursor-pointer">
-              <input type="checkbox" id="cfgEnabled" checked class="rounded" />
-              Scanner Active
-            </label>
+        <div class="glass rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-white">Independent Pair Setup Rules &amp; Timeframes</h2>
+            <p class="text-xs text-slate-400">Configure Pair 1 and Pair 2 independently with their own FXCM symbol, sweep/intrabar timeframes, R:R, lot spec, and quality filters.</p>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <label class="block space-y-1">
-              <span class="text-slate-300">Sweep Timeframe (min)</span>
-              <input type="number" id="cfgHtfMinutes" value="5" min="1" max="240" class="w-full rounded-lg px-3 py-2 text-sm" />
-            </label>
-            <label class="block space-y-1">
-              <span class="text-slate-300">Intrabar Confirmation (Min 1m)</span>
-              <input type="number" id="cfgLtfMinutes" value="1" min="1" max="60" class="w-full rounded-lg px-3 py-2 text-sm" />
-            </label>
-            <label class="block space-y-1">
-              <span class="text-slate-300">Sweep TF Pivot Lookback (L/R bars)</span>
-              <input type="number" id="cfgHtfPivot" value="2" min="1" max="15" class="w-full rounded-lg px-3 py-2 text-sm" />
-            </label>
-            <label class="block space-y-1">
-              <span class="text-slate-300">Intrabar Swing Lookback (L/R bars)</span>
-              <input type="number" id="cfgLtfPivot" value="6" min="1" max="10" class="w-full rounded-lg px-3 py-2 text-sm" />
-            </label>
-            <label class="block space-y-1">
-              <span class="text-slate-300">Max 1m Bars Wait for CHoCH</span>
-              <input type="number" id="cfgMaxChoch" value="30" min="5" max="120" class="w-full rounded-lg px-3 py-2 text-sm" />
-            </label>
-            <label class="block space-y-1">
-              <span class="text-slate-300">Max 1m Bars Wait for 50% Tap</span>
-              <input type="number" id="cfgMaxEntry" value="45" min="5" max="240" class="w-full rounded-lg px-3 py-2 text-sm" />
-            </label>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-2 border-t border-slate-800">
-            <label class="block space-y-1">
-              <span class="text-slate-300">Alert Risk Amount ($/trade)</span>
-              <input type="number" id="cfgRiskUsd" value="100" min="0" step="1" class="w-full rounded-lg px-3 py-2 text-sm mono" />
-            </label>
-            <label class="block space-y-1">
-              <span class="text-slate-300">Gold $ per 1.00 Move (1.00 Lot)</span>
-              <input type="number" id="cfgXauContract" value="100" min="0.01" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
-            </label>
-            <label class="block space-y-1">
-              <span class="text-slate-300">NAS100 $ per 1.00 Pt (1.00 Lot)</span>
-              <input type="number" id="cfgNasContract" value="10" min="0.01" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
-            </label>
-            <label class="block space-y-1">
-              <span class="text-slate-300">Target Take-Profit (R:R Multiple)</span>
-              <input type="number" id="cfgTargetRR" value="5.0" min="0.5" max="50" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
-            </label>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <label class="block space-y-1">
-              <span class="text-slate-300">Min SL Size (x 1m ATR, 0 = Off)</span>
-              <input type="number" id="cfgMinSlAtr" value="1.0" min="0" max="5" step="0.1" class="w-full rounded-lg px-3 py-2 text-sm mono" />
-            </label>
-            <label class="block space-y-1">
-              <span class="text-slate-300">Auto Break-Even Trigger (+R, 0 = Off)</span>
-              <input type="number" id="cfgBeTriggerR" value="1.5" min="0" max="5" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
-            </label>
-          </div>
-          <div class="flex flex-wrap gap-5 text-sm">
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" id="symXau" checked class="rounded" /> Gold (FX:XAUUSD)
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" id="symNas" checked class="rounded" /> Nasdaq 100 (FX:NAS100)
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" id="cfgLongs" checked class="rounded" /> Longs
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" id="cfgShorts" checked class="rounded" /> Shorts
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer text-amber-300">
-              <input type="checkbox" id="cfgSingleSetup" checked class="rounded" /> Lock 1 Active Setup at a Time
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer text-emerald-300">
-              <input type="checkbox" id="cfgSweepReversal" checked class="rounded" /> 5m Sweep Rejection Close Only
-            </label>
-          </div>
+          <label class="inline-flex items-center gap-2 text-sm font-medium text-emerald-300 cursor-pointer">
+            <input type="checkbox" id="cfgEnabled" checked class="rounded" />
+            Scanner Active
+          </label>
         </div>
+
+        <div id="pairCardsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
 
         <!-- 4 Alert Channels -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -375,8 +309,12 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3 glass rounded-2xl p-4">
-          <div class="text-xs text-slate-400">Save settings, test all 4 alert channels, and copy the Environment Variables block below for permanent Render/Koyeb hosting.</div>
-          <div class="flex gap-2.5">
+          <div class="text-xs text-slate-400">Save settings, test all 4 alert channels for either pair, and copy the Environment Variables block below for permanent Render/Koyeb hosting.</div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="testPairSelect" class="rounded-lg px-2.5 py-2 text-xs">
+              <option value="pair1">Test Pair 1</option>
+              <option value="pair2">Test Pair 2</option>
+            </select>
             <button type="button" id="testAlertBtn" class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-sm font-semibold transition">
               Send Test Alert
             </button>
@@ -424,7 +362,7 @@
           <div>
             <h2 class="text-base font-bold text-white">TradingView Pine Script v6 (Free Plan Compatible)</h2>
             <p class="text-xs text-slate-400 mt-0.5">
-              Add this to your <strong>1m or 5m FX:XAUUSD / FX:NAS100</strong> chart in TradingView to draw 5m sweeps, 1m CHoCH lines, 50% entry boxes, and exact Lot Size labels on both timeframes with zero overlapping setups.
+              Attach this to any chart (e.g. <strong>FX:XAUUSD</strong> 5m, <strong>FX:XAGUSD</strong> 15m, <strong>FX:NAS100</strong>) — TradingView saves each chart's personal timeframe, ATR/BE, and R:R inputs independently.
             </p>
           </div>
           <button id="copyPineBtn" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition">
@@ -547,9 +485,12 @@
       } catch {}
     }
 
+    let calcCustomDecimals = 2;
+    let calcCustomTargetRR = 5.0;
+
     function recalcLots() {
       const sym = calcSymbol.value;
-      const dec = 2;
+      const dec = sym === 'XAGUSD' ? 3 : (sym === 'CUSTOM' ? calcCustomDecimals : 2);
       const risk = Number(calcRiskUsd.value);
       const pv = Number(calcPointValue.value);
       const mode = calcSlMode.value;
@@ -569,6 +510,9 @@
       const outPips = document.getElementById('calcOutPips');
       const outTp2 = document.getElementById('calcOutTp2');
       const outTp3 = document.getElementById('calcOutTp3');
+      const rrLabel = `${calcCustomTargetRR}R`;
+      document.getElementById('calcOutTp5Label').textContent = `${rrLabel} Target Price`;
+      document.getElementById('calcOutTp5Sub').textContent = `1:${calcCustomTargetRR} Risk-to-Reward`;
 
       if (!Number.isFinite(risk) || risk <= 0 || !Number.isFinite(dist) || dist <= 0 || !Number.isFinite(pv) || pv <= 0) {
         outLots.textContent = '--';
@@ -585,17 +529,18 @@
       const floored = Math.floor(raw / 0.01 + 1e-9) * 0.01;
       const lots = Number(floored.toFixed(2));
       const actualRisk = Number((lots * dist * pv).toFixed(2));
-      const pips = sym === 'XAUUSD' ? Math.round(dist * 100) : Number(dist.toFixed(1));
+      const isPips = sym === 'XAUUSD' || sym === 'XAGUSD';
+      const pips = isPips ? Math.round(dist * Math.pow(10, dec)) : Number(dist.toFixed(1));
 
       outLots.textContent = lots.toFixed(2);
       outRaw.textContent = `Raw: ${raw.toFixed(4)} lots`;
       outRisk.textContent = `$${actualRisk.toFixed(2)}`;
-      outPips.textContent = `SL: ${dist.toFixed(dec)} (${pips} ${sym === 'XAUUSD' ? 'pips' : 'pts'})`;
+      outPips.textContent = `SL: ${dist.toFixed(dec)} (${pips} ${isPips ? 'pts' : 'pts'})`;
 
       if (mode === 'prices' && entry > 0 && sl > 0 && entry !== sl) {
         const dir = entry > sl ? 1 : -1;
         outTp2.textContent = (entry + dir * dist * 2).toFixed(dec);
-        outTp3.textContent = (entry + dir * dist * 5).toFixed(dec);
+        outTp3.textContent = (entry + dir * dist * calcCustomTargetRR).toFixed(dec);
       } else {
         outTp2.textContent = '--';
         outTp3.textContent = '--';
@@ -606,6 +551,7 @@
     calcPreset.addEventListener('change', () => {
       const v = calcPreset.value;
       if (v === '100') calcPointValue.value = '100';
+      else if (v === '5000') calcPointValue.value = '5000';
       else if (v === '1_xau' || v === '1_nas') calcPointValue.value = '1';
       else if (v === '10') calcPointValue.value = '10';
       else if (v === '0.1') calcPointValue.value = '0.1';
@@ -614,16 +560,25 @@
     });
 
     calcSymbol.addEventListener('change', () => {
+      const matchPair = (currentConfig?.pairConfigs || []).find((p) => p.symbol === calcSymbol.value);
       if (calcSymbol.value === 'XAUUSD') {
         calcPreset.value = '100';
-        calcPointValue.value = String(currentConfig?.xauContractValue || 100);
-        if (calcSlMode.value === 'distance' && calcSlDistance.value === '25') calcSlDistance.value = '3.50';
-      } else {
-        const nasVal = Number(currentConfig?.nasContractValue || 10);
-        calcPreset.value = nasVal === 1 ? '1_nas' : nasVal === 0.1 ? '0.1' : nasVal === 20 ? '20' : nasVal === 10 ? '10' : 'custom';
+        calcPointValue.value = String(matchPair?.pointValue ?? currentConfig?.xauContractValue ?? 100);
+        if (calcSlMode.value === 'distance' && Number(calcSlDistance.value) === 25) calcSlDistance.value = '3.50';
+      } else if (calcSymbol.value === 'XAGUSD') {
+        const pv = Number(matchPair?.pointValue ?? 100);
+        calcPreset.value = pv === 5000 ? '5000' : (pv === 100 ? '100' : 'custom');
+        calcPointValue.value = String(pv);
+        if (calcSlMode.value === 'distance' && (Number(calcSlDistance.value) === 25 || Number(calcSlDistance.value) === 3.5)) calcSlDistance.value = '0.150';
+      } else if (calcSymbol.value === 'NAS100') {
+        const nasVal = Number(matchPair?.pointValue ?? currentConfig?.nasContractValue ?? 10);
+        calcPreset.value = nasVal === 1 ? '1_xau' : nasVal === 0.1 ? '0.1' : nasVal === 20 ? '20' : nasVal === 10 ? '10' : 'custom';
         calcPointValue.value = String(nasVal);
-        if (calcSlMode.value === 'distance' && Number(calcSlDistance.value) === 3.5) calcSlDistance.value = '25.0';
+        if (calcSlMode.value === 'distance' && (Number(calcSlDistance.value) === 3.5 || Number(calcSlDistance.value) === 0.15)) calcSlDistance.value = '25.0';
+      } else {
+        calcPreset.value = 'custom';
       }
+      if (matchPair?.targetRR) calcCustomTargetRR = Number(matchPair.targetRR);
       recalcLots();
     });
 
@@ -650,18 +605,199 @@
       el.addEventListener('input', recalcLots);
     });
 
-    function fillCalculator(symbol, entry, sl) {
-      calcSymbol.value = symbol === 'NAS100' ? 'NAS100' : 'XAUUSD';
+    function fillCalculator(symbol, entry, sl, meta = {}) {
+      const norm = String(symbol || 'XAUUSD').toUpperCase();
+      calcCustomDecimals = meta.decimals ?? (norm.includes('XAG') ? 3 : 2);
+      calcCustomTargetRR = Number(meta.targetRR ?? 5.0);
+      calcSymbol.value = ['XAUUSD', 'XAGUSD', 'NAS100'].includes(norm) ? norm : 'CUSTOM';
       calcSymbol.dispatchEvent(new Event('change'));
+      if (meta.pointValue != null) {
+        calcPointValue.value = String(meta.pointValue);
+        calcPreset.value = 'custom';
+      }
+      if (meta.riskUsd != null) {
+        calcRiskUsd.value = String(meta.riskUsd);
+      }
       calcSlMode.value = 'prices';
       calcSlMode.dispatchEvent(new Event('change'));
-      calcEntryPrice.value = Number(entry).toFixed(2);
-      calcSlPrice.value = Number(sl).toFixed(2);
+      calcEntryPrice.value = Number(entry).toFixed(calcCustomDecimals);
+      calcSlPrice.value = Number(sl).toFixed(calcCustomDecimals);
       recalcLots();
       document.getElementById('lotCalcCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     restoreCalcLocal();
     recalcLots();
+
+    // =========================================================================
+    // INDEPENDENT PAIR 1 & PAIR 2 FORM BUILDER
+    // =========================================================================
+    const PAIR_PRESETS = [
+      { sym: 'XAUUSD', label: 'Gold (FX:XAUUSD)', pv: 100 },
+      { sym: 'XAGUSD', label: 'Silver (FX:XAGUSD)', pv: 100 },
+      { sym: 'NAS100', label: 'Nasdaq 100 (FX:NAS100)', pv: 10 },
+      { sym: 'EURUSD', label: 'EUR/USD (FX:EURUSD)', pv: 100000 },
+      { sym: 'GBPUSD', label: 'GBP/USD (FX:GBPUSD)', pv: 100000 },
+      { sym: 'USDJPY', label: 'USD/JPY (FX:USDJPY)', pv: 1000 },
+      { sym: 'US30',   label: 'US30 (FX:US30)', pv: 1 },
+      { sym: 'SPX500', label: 'S&P 500 (FX:SPX500)', pv: 10 },
+    ];
+
+    function renderPairRuleCards() {
+      const grid = document.getElementById('pairCardsGrid');
+      const presetOptions = PAIR_PRESETS
+        .map((p) => `<option value="${p.sym}">${p.label}</option>`)
+        .join('') + `<option value="CUSTOM">Custom Symbol...</option>`;
+
+      grid.innerHTML = [0, 1].map((idx) => {
+        const badgeCls = idx === 0
+          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+          : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+        const defSym = idx === 0 ? 'XAUUSD' : 'NAS100';
+        const defPv = idx === 0 ? '100' : '10';
+        return `
+          <div class="glass rounded-2xl p-5 space-y-4 border border-slate-700/70" data-pair-card="${idx}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs px-2.5 py-0.5 rounded-full border font-semibold ${badgeCls}">Pair ${idx + 1}</span>
+                <span class="text-xs text-slate-400">Personal Timeframes &amp; Criteria</span>
+              </div>
+              <div class="flex items-center gap-3">
+                ${idx === 1 ? `<button type="button" id="copyPair1To2Btn" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700">Copy Pair 1 Rules</button>` : ''}
+                <label class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300 cursor-pointer">
+                  <input type="checkbox" id="p${idx}_enabled" checked class="rounded" /> Active
+                </label>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <label class="block space-y-1">
+                <span class="text-slate-300">Quick Symbol Preset</span>
+                <select id="p${idx}_preset" data-pair-preset="${idx}" class="w-full rounded-lg px-3 py-2 text-sm">
+                  ${presetOptions}
+                </select>
+              </label>
+              <label class="block space-y-1">
+                <span class="text-slate-300">TradingView / FXCM Symbol</span>
+                <input type="text" id="p${idx}_symbol" value="${defSym}" placeholder="e.g. XAGUSD or FX:EURUSD" class="w-full rounded-lg px-3 py-2 text-sm mono uppercase" />
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-800">
+              <label class="block space-y-1">
+                <span class="text-slate-300">Sweep TF (min)</span>
+                <input type="number" id="p${idx}_htfMinutes" value="5" min="1" max="240" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-slate-300">Intrabar (Min 1m)</span>
+                <input type="number" id="p${idx}_ltfMinutes" value="1" min="1" max="60" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-slate-300">Target TP (R:R)</span>
+                <input type="number" id="p${idx}_targetRR" value="5.0" min="0.5" max="50" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-slate-300">Sweep Pivot L/R</span>
+                <input type="number" id="p${idx}_htfPivotLen" value="2" min="1" max="15" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-slate-300">Sweep Pool Levels</span>
+                <input type="number" id="p${idx}_htfPoolSize" value="6" min="1" max="15" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-slate-300">Intrabar Swing L/R</span>
+                <input type="number" id="p${idx}_ltfPivotLen" value="6" min="1" max="10" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-slate-300">Max Bars CHoCH</span>
+                <input type="number" id="p${idx}_maxChoch" value="30" min="5" max="120" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-slate-300">Max Bars 50% Tap</span>
+                <input type="number" id="p${idx}_maxEntry" value="45" min="5" max="240" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-slate-300">Min SL (x ATR)</span>
+                <input type="number" id="p${idx}_minSlAtr" value="1.0" min="0" max="5" step="0.1" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-800">
+              <label class="block space-y-1">
+                <span class="text-slate-300">Risk ($/trade)</span>
+                <input type="number" id="p${idx}_riskUsd" value="100" min="0" step="1" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-slate-300">$ per 1.00 Move</span>
+                <input type="number" id="p${idx}_pointValue" value="${defPv}" min="0.01" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-slate-300">Break-Even (+R)</span>
+                <input type="number" id="p${idx}_beTriggerR" value="1.5" min="0" max="5" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              </label>
+            </div>
+
+            <div class="flex flex-wrap gap-4 text-xs pt-1">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" id="p${idx}_allowLongs" checked class="rounded" /> Longs
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" id="p${idx}_allowShorts" checked class="rounded" /> Shorts
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-amber-300">
+                <input type="checkbox" id="p${idx}_singleSetup" checked class="rounded" /> Lock 1 Setup
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-emerald-300">
+                <input type="checkbox" id="p${idx}_sweepClose" checked class="rounded" /> Rejection Close Only
+              </label>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      [0, 1].forEach((idx) => {
+        const presetEl = document.getElementById(`p${idx}_preset`);
+        const symEl = document.getElementById(`p${idx}_symbol`);
+        const pvEl = document.getElementById(`p${idx}_pointValue`);
+
+        presetEl.addEventListener('change', () => {
+          const match = PAIR_PRESETS.find((p) => p.sym === presetEl.value);
+          if (match) {
+            symEl.value = match.sym;
+            pvEl.value = String(match.pv);
+            const draft = readConfigForm();
+            saveConfigLocal(draft);
+            updateCronAndEnvDisplay(draft);
+            updateMonitorCardHeaders(draft);
+          }
+        });
+
+        symEl.addEventListener('input', () => {
+          const clean = symEl.value.trim().toUpperCase().replace(/^FX:/, '');
+          const match = PAIR_PRESETS.find((p) => p.sym === clean);
+          presetEl.value = match ? match.sym : 'CUSTOM';
+        });
+      });
+
+      const copyBtn = document.getElementById('copyPair1To2Btn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+          const draft = readConfigForm();
+          const p1 = draft.pairConfigs[0];
+          const p2 = draft.pairConfigs[1];
+          draft.pairConfigs[1] = {
+            ...p1,
+            id: 'pair2',
+            enabled: p2.enabled,
+            symbol: p2.symbol,
+            pointValue: p2.pointValue,
+          };
+          fillConfigForm(draft);
+          saveConfigLocal(draft);
+          showToast('Copied Pair 1 timeframes & criteria onto Pair 2 (kept Pair 2 symbol & lot spec).', 'info');
+        });
+      }
+    }
+    renderPairRuleCards();
 
     // =========================================================================
     // CONFIG & STATE MANAGEMENT
@@ -695,6 +831,67 @@
       }
     }
 
+    function normalizePairListFromConfig(cfg) {
+      if (Array.isArray(cfg?.pairConfigs) && cfg.pairConfigs.length >= 1) {
+        return [
+          cfg.pairConfigs[0],
+          cfg.pairConfigs[1] || { ...cfg.pairConfigs[0], id: 'pair2', enabled: false, symbol: 'NAS100', pointValue: 10 },
+        ];
+      }
+      const syms = Array.isArray(cfg?.symbols) && cfg.symbols.length ? cfg.symbols : ['XAUUSD', 'NAS100'];
+      const mkPair = (idx, sym, enabled) => ({
+        id: idx === 0 ? 'pair1' : 'pair2',
+        enabled,
+        symbol: sym,
+        htfMinutes: cfg?.htfMinutes ?? 5,
+        ltfMinutes: cfg?.ltfMinutes ?? 1,
+        htfPivotLen: cfg?.htfPivotLen ?? 2,
+        htfPoolSize: cfg?.htfPoolSize ?? 6,
+        ltfPivotLen: cfg?.ltfPivotLen ?? 6,
+        maxChochWaitBars: cfg?.maxChochWaitBars ?? 30,
+        maxEntryWaitBars: cfg?.maxEntryWaitBars ?? 45,
+        allowLongs: cfg?.allowLongs !== false,
+        allowShorts: cfg?.allowShorts !== false,
+        singleActiveSetup: cfg?.singleActiveSetup !== false,
+        requireSweepCandleClose: cfg?.requireSweepCandleClose !== false,
+        minSlAtrMult: cfg?.minSlAtrMult ?? 1.0,
+        beTriggerR: cfg?.beTriggerR ?? 1.5,
+        targetRR: cfg?.targetRR ?? 5.0,
+        riskUsd: cfg?.riskUsd ?? 100,
+        pointValue: sym.includes('NAS') ? (cfg?.nasContractValue ?? 10) : (cfg?.xauContractValue ?? 100),
+      });
+      return [mkPair(0, syms[0] || 'XAUUSD', true), mkPair(1, syms[1] || 'NAS100', syms.length > 1)];
+    }
+
+    function formatTvSymbolDisplay(rawSym) {
+      const s = String(rawSym || 'XAUUSD').trim().toUpperCase();
+      return s.includes(':') ? s : `FX:${s}`;
+    }
+
+    function updateMonitorCardHeaders(cfg) {
+      const pairs = normalizePairListFromConfig(cfg);
+      pairs.forEach((p, idx) => {
+        const pairId = p.id || (idx === 0 ? 'pair1' : 'pair2');
+        const card = document.querySelector(`[data-pair-id="${pairId}"]`);
+        if (!card) return;
+        const tvSym = formatTvSymbolDisplay(p.symbol);
+        const htfM = p.htfMinutes ?? 5;
+        const ltfM = p.ltfMinutes ?? 1;
+        card.classList.toggle('opacity-55', p.enabled === false);
+        card.querySelector('.card-slot-tag').textContent = `Pair ${idx + 1}${p.enabled === false ? ' (Paused)' : ''}`;
+        card.querySelector('.card-title').textContent = tvSym;
+        card.querySelector('.card-tf-badge').textContent = `${htfM}m / ${ltfM}m (${p.targetRR ?? 5}R)`;
+        card.querySelector('.state-pool-label').textContent = `${htfM}m Pool (High / Low)`;
+        card.querySelector('.card-chart-link').href = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSym)}&interval=${ltfM}`;
+      });
+
+      const testSel = document.getElementById('testPairSelect');
+      if (testSel && testSel.options.length >= 2) {
+        testSel.options[0].textContent = `Test Pair 1 (${pairs[0].symbol} • ${pairs[0].htfMinutes}m/${pairs[0].ltfMinutes}m)`;
+        testSel.options[1].textContent = `Test Pair 2 (${pairs[1].symbol} • ${pairs[1].htfMinutes}m/${pairs[1].ltfMinutes}m)`;
+      }
+    }
+
     function updateCronAndEnvDisplay(cfg) {
       const box = document.getElementById('cronUrlBox');
       if (cfg?.cronToken && cfg.cronToken !== '********') {
@@ -703,27 +900,29 @@
         box.textContent = `${window.location.origin}/api/scan?token=<YOUR_SCAN_SECRET>`;
       }
 
+      const pairs = normalizePairListFromConfig(cfg);
+      const p1 = pairs[0];
       const ch = cfg?.channels || {};
       const lines = [
         `SCAN_SECRET=${cfg?.cronToken || 'replace-with-random-secret'}`,
         `SCANNER_ENABLED=${cfg?.enabled !== false}`,
-        `SYMBOLS=${(cfg?.symbols || ['XAUUSD', 'NAS100']).join(',')}`,
-        `HTF_MINUTES=${cfg?.htfMinutes ?? 5}`,
-        `LTF_MINUTES=${cfg?.ltfMinutes ?? 1}`,
-        `HTF_PIVOT_LEN=${cfg?.htfPivotLen ?? 2}`,
-        `LTF_PIVOT_LEN=${cfg?.ltfPivotLen ?? 6}`,
-        `MAX_CHOCH_WAIT_BARS=${cfg?.maxChochWaitBars ?? 30}`,
-        `MAX_ENTRY_WAIT_BARS=${cfg?.maxEntryWaitBars ?? 45}`,
-        `ALLOW_LONGS=${cfg?.allowLongs !== false}`,
-        `ALLOW_SHORTS=${cfg?.allowShorts !== false}`,
-        `SINGLE_ACTIVE_SETUP=${cfg?.singleActiveSetup !== false}`,
-        `REQUIRE_SWEEP_CANDLE_CLOSE=${cfg?.requireSweepCandleClose !== false}`,
-        `MIN_SL_ATR_MULT=${cfg?.minSlAtrMult ?? 1.0}`,
-        `BE_TRIGGER_R=${cfg?.beTriggerR ?? 1.5}`,
-        `TARGET_RR=${cfg?.targetRR ?? 5.0}`,
-        `RISK_USD=${cfg?.riskUsd ?? 100}`,
-        `XAU_CONTRACT_VALUE=${cfg?.xauContractValue ?? 100}`,
-        `NAS_CONTRACT_VALUE=${cfg?.nasContractValue ?? 10}`,
+        `SYMBOLS=${pairs.filter((p) => p.enabled !== false).map((p) => p.symbol).join(',') || 'XAUUSD'}`,
+        `HTF_MINUTES=${p1.htfMinutes ?? 5}`,
+        `LTF_MINUTES=${p1.ltfMinutes ?? 1}`,
+        `HTF_PIVOT_LEN=${p1.htfPivotLen ?? 2}`,
+        `HTF_POOL_SIZE=${p1.htfPoolSize ?? 6}`,
+        `LTF_PIVOT_LEN=${p1.ltfPivotLen ?? 6}`,
+        `MAX_CHOCH_WAIT_BARS=${p1.maxChochWaitBars ?? 30}`,
+        `MAX_ENTRY_WAIT_BARS=${p1.maxEntryWaitBars ?? 45}`,
+        `ALLOW_LONGS=${p1.allowLongs !== false}`,
+        `ALLOW_SHORTS=${p1.allowShorts !== false}`,
+        `SINGLE_ACTIVE_SETUP=${p1.singleActiveSetup !== false}`,
+        `REQUIRE_SWEEP_CANDLE_CLOSE=${p1.requireSweepCandleClose !== false}`,
+        `MIN_SL_ATR_MULT=${p1.minSlAtrMult ?? 1.0}`,
+        `BE_TRIGGER_R=${p1.beTriggerR ?? 1.5}`,
+        `TARGET_RR=${p1.targetRR ?? 5.0}`,
+        `RISK_USD=${p1.riskUsd ?? 100}`,
+        `PAIRS_JSON=${JSON.stringify(pairs)}`,
         `TELEGRAM_ENABLED=${Boolean(ch.telegramEnabled)}`,
         `TELEGRAM_BOT_TOKEN=${ch.telegramBotToken || ''}`,
         `TELEGRAM_CHAT_ID=${ch.telegramChatId || ''}`,
@@ -743,29 +942,35 @@
 
     function fillConfigForm(cfg) {
       document.getElementById('cfgEnabled').checked = cfg.enabled !== false;
-      document.getElementById('cfgHtfMinutes').value = cfg.htfMinutes ?? 5;
-      document.getElementById('cfgLtfMinutes').value = cfg.ltfMinutes ?? 1;
-      document.getElementById('cfgHtfPivot').value = cfg.htfPivotLen ?? 2;
-      document.getElementById('cfgLtfPivot').value = cfg.ltfPivotLen ?? 6;
-      document.getElementById('cfgMaxChoch').value = cfg.maxChochWaitBars ?? 30;
-      document.getElementById('cfgMaxEntry').value = cfg.maxEntryWaitBars ?? 45;
-      document.getElementById('cfgRiskUsd').value = cfg.riskUsd ?? 100;
-      document.getElementById('cfgXauContract').value = cfg.xauContractValue ?? 100;
-      document.getElementById('cfgNasContract').value = cfg.nasContractValue ?? 10;
-      document.getElementById('cfgTargetRR').value = cfg.targetRR ?? 5.0;
-      document.getElementById('cfgMinSlAtr').value = cfg.minSlAtrMult ?? 1.0;
-      document.getElementById('cfgBeTriggerR').value = cfg.beTriggerR ?? 1.5;
-      if (!localStorage.getItem(LS_CALC_KEY)) {
-        calcRiskUsd.value = cfg.riskUsd ?? 100;
-      }
+      const pairs = normalizePairListFromConfig(cfg);
 
-      const syms = cfg.symbols || ['XAUUSD', 'NAS100'];
-      document.getElementById('symXau').checked = syms.includes('XAUUSD');
-      document.getElementById('symNas').checked = syms.includes('NAS100');
-      document.getElementById('cfgLongs').checked = cfg.allowLongs !== false;
-      document.getElementById('cfgShorts').checked = cfg.allowShorts !== false;
-      document.getElementById('cfgSingleSetup').checked = cfg.singleActiveSetup !== false;
-      document.getElementById('cfgSweepReversal').checked = cfg.requireSweepCandleClose !== false;
+      pairs.forEach((p, idx) => {
+        document.getElementById(`p${idx}_enabled`).checked = p.enabled !== false;
+        const symClean = String(p.symbol || (idx === 0 ? 'XAUUSD' : 'NAS100')).toUpperCase();
+        document.getElementById(`p${idx}_symbol`).value = symClean;
+        const presetMatch = PAIR_PRESETS.find((pr) => pr.sym === symClean.replace(/^FX:/, ''));
+        document.getElementById(`p${idx}_preset`).value = presetMatch ? presetMatch.sym : 'CUSTOM';
+        document.getElementById(`p${idx}_htfMinutes`).value = p.htfMinutes ?? 5;
+        document.getElementById(`p${idx}_ltfMinutes`).value = p.ltfMinutes ?? 1;
+        document.getElementById(`p${idx}_htfPivotLen`).value = p.htfPivotLen ?? 2;
+        document.getElementById(`p${idx}_htfPoolSize`).value = p.htfPoolSize ?? 6;
+        document.getElementById(`p${idx}_ltfPivotLen`).value = p.ltfPivotLen ?? 6;
+        document.getElementById(`p${idx}_maxChoch`).value = p.maxChochWaitBars ?? 30;
+        document.getElementById(`p${idx}_maxEntry`).value = p.maxEntryWaitBars ?? 45;
+        document.getElementById(`p${idx}_targetRR`).value = p.targetRR ?? 5.0;
+        document.getElementById(`p${idx}_minSlAtr`).value = p.minSlAtrMult ?? 1.0;
+        document.getElementById(`p${idx}_beTriggerR`).value = p.beTriggerR ?? 1.5;
+        document.getElementById(`p${idx}_riskUsd`).value = p.riskUsd ?? 100;
+        document.getElementById(`p${idx}_pointValue`).value = p.pointValue ?? (symClean.includes('NAS') ? 10 : 100);
+        document.getElementById(`p${idx}_allowLongs`).checked = p.allowLongs !== false;
+        document.getElementById(`p${idx}_allowShorts`).checked = p.allowShorts !== false;
+        document.getElementById(`p${idx}_singleSetup`).checked = p.singleActiveSetup !== false;
+        document.getElementById(`p${idx}_sweepClose`).checked = p.requireSweepCandleClose !== false;
+      });
+
+      if (!localStorage.getItem(LS_CALC_KEY)) {
+        calcRiskUsd.value = pairs[0].riskUsd ?? 100;
+      }
 
       const ch = cfg.channels || {};
       document.getElementById('tgEnabled').checked = Boolean(ch.telegramEnabled);
@@ -782,36 +987,59 @@
       document.getElementById('smtpUser').value = ch.smtpUser || '';
       document.getElementById('smtpPass').value = ch.smtpPass || '';
 
-      updateCronAndEnvDisplay(cfg);
+      updateMonitorCardHeaders({ ...cfg, pairConfigs: pairs });
+      updateCronAndEnvDisplay({ ...cfg, pairConfigs: pairs });
       recalcLots();
     }
 
     function readConfigForm() {
-      const symbols = [];
-      if (document.getElementById('symXau').checked) symbols.push('XAUUSD');
-      if (document.getElementById('symNas').checked) symbols.push('NAS100');
-      if (symbols.length === 0) symbols.push('XAUUSD');
+      const pairConfigs = [0, 1].map((idx) => {
+        const id = idx === 0 ? 'pair1' : 'pair2';
+        const symbol = (document.getElementById(`p${idx}_symbol`).value || (idx === 0 ? 'XAUUSD' : 'NAS100')).trim().toUpperCase();
+        return {
+          id,
+          enabled: document.getElementById(`p${idx}_enabled`).checked,
+          symbol,
+          htfMinutes: parseInt(document.getElementById(`p${idx}_htfMinutes`).value || '5', 10),
+          ltfMinutes: parseInt(document.getElementById(`p${idx}_ltfMinutes`).value || '1', 10),
+          htfPivotLen: parseInt(document.getElementById(`p${idx}_htfPivotLen`).value || '2', 10),
+          htfPoolSize: parseInt(document.getElementById(`p${idx}_htfPoolSize`).value || '6', 10),
+          ltfPivotLen: parseInt(document.getElementById(`p${idx}_ltfPivotLen`).value || '6', 10),
+          maxChochWaitBars: parseInt(document.getElementById(`p${idx}_maxChoch`).value || '30', 10),
+          maxEntryWaitBars: parseInt(document.getElementById(`p${idx}_maxEntry`).value || '45', 10),
+          targetRR: Number(document.getElementById(`p${idx}_targetRR`).value || 5.0),
+          minSlAtrMult: Number(document.getElementById(`p${idx}_minSlAtr`).value ?? 1.0),
+          beTriggerR: Number(document.getElementById(`p${idx}_beTriggerR`).value ?? 1.5),
+          riskUsd: Number(document.getElementById(`p${idx}_riskUsd`).value || 0),
+          pointValue: Number(document.getElementById(`p${idx}_pointValue`).value || 100),
+          allowLongs: document.getElementById(`p${idx}_allowLongs`).checked,
+          allowShorts: document.getElementById(`p${idx}_allowShorts`).checked,
+          singleActiveSetup: document.getElementById(`p${idx}_singleSetup`).checked,
+          requireSweepCandleClose: document.getElementById(`p${idx}_sweepClose`).checked,
+        };
+      });
 
+      const p1 = pairConfigs[0];
       return {
         cronToken: currentConfig?.cronToken && currentConfig.cronToken !== '********' ? currentConfig.cronToken : undefined,
         enabled: document.getElementById('cfgEnabled').checked,
-        symbols,
-        htfMinutes: parseInt(document.getElementById('cfgHtfMinutes').value || '5', 10),
-        ltfMinutes: parseInt(document.getElementById('cfgLtfMinutes').value || '1', 10),
-        htfPivotLen: parseInt(document.getElementById('cfgHtfPivot').value || '2', 10),
-        ltfPivotLen: parseInt(document.getElementById('cfgLtfPivot').value || '6', 10),
-        maxChochWaitBars: parseInt(document.getElementById('cfgMaxChoch').value || '30', 10),
-        maxEntryWaitBars: parseInt(document.getElementById('cfgMaxEntry').value || '45', 10),
-        riskUsd: Number(document.getElementById('cfgRiskUsd').value || 0),
-        xauContractValue: Number(document.getElementById('cfgXauContract').value || 100),
-        nasContractValue: Number(document.getElementById('cfgNasContract').value || 10),
-        targetRR: Number(document.getElementById('cfgTargetRR').value || 5.0),
-        minSlAtrMult: Number(document.getElementById('cfgMinSlAtr').value ?? 1.0),
-        beTriggerR: Number(document.getElementById('cfgBeTriggerR').value ?? 1.5),
-        allowLongs: document.getElementById('cfgLongs').checked,
-        allowShorts: document.getElementById('cfgShorts').checked,
-        singleActiveSetup: document.getElementById('cfgSingleSetup').checked,
-        requireSweepCandleClose: document.getElementById('cfgSweepReversal').checked,
+        pairConfigs,
+        symbols: pairConfigs.filter((p) => p.enabled).map((p) => p.symbol),
+        htfMinutes: p1.htfMinutes,
+        ltfMinutes: p1.ltfMinutes,
+        htfPivotLen: p1.htfPivotLen,
+        htfPoolSize: p1.htfPoolSize,
+        ltfPivotLen: p1.ltfPivotLen,
+        maxChochWaitBars: p1.maxChochWaitBars,
+        maxEntryWaitBars: p1.maxEntryWaitBars,
+        targetRR: p1.targetRR,
+        minSlAtrMult: p1.minSlAtrMult,
+        beTriggerR: p1.beTriggerR,
+        riskUsd: p1.riskUsd,
+        allowLongs: p1.allowLongs,
+        allowShorts: p1.allowShorts,
+        singleActiveSetup: p1.singleActiveSetup,
+        requireSweepCandleClose: p1.requireSweepCandleClose,
         channels: {
           telegramEnabled: document.getElementById('tgEnabled').checked,
           telegramBotToken: document.getElementById('tgToken').value.trim(),
@@ -835,18 +1063,26 @@
       const draft = readConfigForm();
       saveConfigLocal(draft);
       updateCronAndEnvDisplay(draft);
+      updateMonitorCardHeaders(draft);
     });
     document.getElementById('settingsForm').addEventListener('change', () => {
       const draft = readConfigForm();
       saveConfigLocal(draft);
       updateCronAndEnvDisplay(draft);
+      updateMonitorCardHeaders(draft);
     });
 
     function renderStates(docs) {
       for (const s of docs) {
-        const card = document.querySelector(`[data-sym="${s.symbol}"]`);
+        const pairId = s.pairId || (s.symbol === 'XAUUSD' ? 'pair1' : 'pair2');
+        const card = document.querySelector(`[data-pair-id="${pairId}"]`);
         if (!card) continue;
-        const dec = 2;
+        const dec = Number(s.decimals ?? 2);
+        const htfM = s.htfMinutes ?? 5;
+        const ltfM = s.ltfMinutes ?? 1;
+        card.querySelector('.card-title').textContent = s.tvSymbol || formatTvSymbolDisplay(s.symbol);
+        card.querySelector('.card-tf-badge').textContent = `${htfM}m / ${ltfM}m (${s.targetRR ?? 5}R)`;
+        card.querySelector('.state-pool-label').textContent = `${htfM}m Pool (High / Low)`;
         card.querySelector('.state-price').textContent = s.lastPrice != null ? Number(s.lastPrice).toFixed(dec) : '--';
         const hi = s.active5mHigh != null ? Number(s.active5mHigh).toFixed(dec) : '--';
         const lo = s.active5mLow != null ? Number(s.active5mLow).toFixed(dec) : '--';
@@ -869,7 +1105,12 @@
         const calcBtn = card.querySelector('.calc-fill-btn');
         if (activeEntry != null && activeSl != null) {
           calcBtn.classList.remove('hidden');
-          calcBtn.onclick = () => fillCalculator(s.symbol, activeEntry, activeSl);
+          calcBtn.onclick = () => fillCalculator(s.symbol, activeEntry, activeSl, {
+            decimals: dec,
+            pointValue: s.pointValue,
+            riskUsd: s.riskUsd,
+            targetRR: s.targetRR,
+          });
         } else {
           calcBtn.classList.add('hidden');
         }
@@ -883,10 +1124,12 @@
         return;
       }
       el.innerHTML = alerts.map((a, idx) => {
+        const dec = Number(a.decimals ?? (String(a.symbol).includes('XAG') ? 3 : 2));
         const isExpired = a.eventType === 'SETUP_EXPIRED';
         const badgeColor = isExpired
           ? 'bg-slate-700 text-slate-300'
           : (a.direction === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300');
+        const tfTag = (a.htfMinutes || a.ltfMinutes) ? ` • ${a.htfMinutes ?? 5}m/${a.ltfMinutes ?? 1}m` : '';
         const lotInfo = !isExpired && a.suggestedLots != null ? ` • Lots: ${Number(a.suggestedLots).toFixed(2)}` : '';
         const reasonInfo = isExpired && a.expireReason
           ? ` (${a.expireReason === 'INVALIDATED_BEFORE_FILL' ? 'SL hit before fill' : 'Timed out'})`
@@ -898,12 +1141,12 @@
           <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs px-2 py-0.5 rounded font-semibold ${badgeColor}">${a.symbol} ${a.direction}</span>
+                <span class="text-xs px-2 py-0.5 rounded font-semibold ${badgeColor}">${a.symbol} ${a.direction}${tfTag}</span>
                 <span class="font-semibold ${isExpired ? 'text-slate-300' : 'text-white'}">${a.eventType}${reasonInfo}</span>
-                <span class="mono ${isExpired ? 'text-slate-400 line-through' : 'text-amber-300 font-bold'}">50%: ${Number(a.entry50).toFixed(2)}</span>
+                <span class="mono ${isExpired ? 'text-slate-400 line-through' : 'text-amber-300 font-bold'}">50%: ${Number(a.entry50).toFixed(dec)}</span>
                 <span class="mono text-emerald-300 text-xs">${lotInfo}</span>
               </div>
-              <div class="text-xs text-slate-400 mt-1">MSS: ${Number(a.mssLine).toFixed(2)} • SL: ${Number(a.sweepExtreme).toFixed(2)} • ${deliverySummary}</div>
+              <div class="text-xs text-slate-400 mt-1">MSS: ${Number(a.mssLine).toFixed(dec)} • SL: ${Number(a.sweepExtreme).toFixed(dec)} • ${deliverySummary}</div>
             </div>
             <div class="flex items-center gap-2">
               <button type="button" data-alert-idx="${idx}" class="alert-calc-btn text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700">Calc Lot</button>
@@ -916,7 +1159,12 @@
       el.querySelectorAll('.alert-calc-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const a = alerts[Number(btn.dataset.alertIdx)];
-          if (a) fillCalculator(a.symbol, a.entry50, a.sweepExtreme);
+          if (a) {
+            fillCalculator(a.symbol, a.entry50, a.sweepExtreme, {
+              decimals: a.decimals ?? (String(a.symbol).includes('XAG') ? 3 : 2),
+              targetRR: a.targetRR,
+            });
+          }
         });
       });
     }
@@ -934,7 +1182,6 @@
       const canEdit = !data.requiresPin || data.unlocked;
 
       // Only restore from localStorage if server has NO configured channels and NO explicit runtime save yet
-      // (and preserve server env values for riskUsd/contracts when server already set non-default env values!)
       if (restoreLocalIfEmpty && canEdit && !data.hasRuntimeSave && !hasConfiguredChannels(data.config) && localCfg?.savedByUser) {
         const mergedChannels = { ...(data.config?.channels || {}) };
         for (const [k, v] of Object.entries(localCfg.channels || {})) {
@@ -943,9 +1190,7 @@
         const mergedRestore = {
           ...data.config,
           ...localCfg,
-          // Keep Render env overrides if user configured them in Render Environment
-          riskUsd: data.config?.riskUsd && data.config.riskUsd !== 100 ? data.config.riskUsd : (localCfg.riskUsd ?? data.config?.riskUsd),
-          nasContractValue: data.config?.nasContractValue && data.config.nasContractValue !== 10 ? data.config.nasContractValue : (localCfg.nasContractValue ?? data.config?.nasContractValue),
+          pairConfigs: localCfg.pairConfigs || normalizePairListFromConfig({ ...data.config, ...localCfg }),
           cronToken: data.config?.cronToken || localCfg.cronToken,
           channels: mergedChannels,
         };
@@ -1021,9 +1266,10 @@
       currentConfig = data.config;
       saveConfigLocal({ ...currentConfig, savedByUser: true });
       updateCronAndEnvDisplay(currentConfig);
-      calcRiskUsd.value = currentConfig.riskUsd ?? 100;
+      updateMonitorCardHeaders(currentConfig);
+      calcRiskUsd.value = currentConfig.pairConfigs?.[0]?.riskUsd ?? currentConfig.riskUsd ?? 100;
       recalcLots();
-      const msg = 'Settings saved in browser & server! To keep them permanently on Render even after server restarts, copy the .env block in the 24/7 tab into Render -> Environment.';
+      const msg = 'Independent Pair 1 & Pair 2 settings saved! Copy the .env block in the 24/7 tab into Render -> Environment to keep them permanently.';
       showToast(msg, 'success');
       showInlineStatus(msg, 'success');
       return true;
@@ -1040,11 +1286,12 @@
       btn.textContent = 'Sending...';
       try {
         if (!(await saveConfig())) return;
-        showInlineStatus('Dispatching test alert to enabled channels...', 'info');
+        const pairId = document.getElementById('testPairSelect')?.value || 'pair1';
+        showInlineStatus(`Dispatching test alert for ${pairId === 'pair2' ? 'Pair 2' : 'Pair 1'}...`, 'info');
         const res = await fetch('/api/test-alert', {
           method: 'POST',
           headers: apiHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ symbol: 'XAUUSD' }),
+          body: JSON.stringify({ pairId }),
         });
         const data = await res.json();
         if (!res.ok) {

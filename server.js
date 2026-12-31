@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { INSTRUMENTS, loadMarketData } from './lib/marketData.js';
+import { INSTRUMENTS, resolveInstrument, loadMarketData } from './lib/marketData.js';
 import { evaluateSetup } from './lib/scanner.js';
 import { dispatchAlert } from './lib/notifier.js';
 import { calculateLotSize } from './lib/lotCalculator.js';
@@ -21,19 +21,55 @@ function parseBool(val, fallback) {
   return ['1', 'true', 'yes', 'on'].includes(String(val).trim().toLowerCase());
 }
 
+function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
+  const defaultId = idx === 0 ? 'pair1' : 'pair2';
+  const rawSym = String(incoming.symbol ?? fallback.symbol ?? (idx === 0 ? 'XAUUSD' : 'NAS100'))
+    .trim()
+    .toUpperCase() || (idx === 0 ? 'XAUUSD' : 'NAS100');
+  const inst = resolveInstrument(rawSym);
+  const htfMinutes = Math.max(1, Math.min(240, parseInt(incoming.htfMinutes ?? fallback.htfMinutes, 10) || 5));
+  const ltfMinutes = Math.max(1, Math.min(htfMinutes, Math.min(60, parseInt(incoming.ltfMinutes ?? fallback.ltfMinutes, 10) || 1)));
+  return {
+    id: String(incoming.id || fallback.id || defaultId),
+    enabled: incoming.enabled !== undefined ? Boolean(incoming.enabled) : (fallback.enabled !== false),
+    symbol: inst.key,
+    tvSymbol: inst.tvSymbol,
+    displayName: inst.displayName,
+    decimals: inst.decimals,
+    htfMinutes,
+    ltfMinutes,
+    htfPivotLen: Math.max(1, Math.min(15, parseInt(incoming.htfPivotLen ?? fallback.htfPivotLen, 10) || 2)),
+    htfPoolSize: Math.max(1, Math.min(15, parseInt(incoming.htfPoolSize ?? fallback.htfPoolSize, 10) || 6)),
+    ltfPivotLen: Math.max(1, Math.min(10, parseInt(incoming.ltfPivotLen ?? fallback.ltfPivotLen, 10) || 6)),
+    maxChochWaitBars: Math.max(5, Math.min(120, parseInt(incoming.maxChochWaitBars ?? fallback.maxChochWaitBars, 10) || 30)),
+    maxEntryWaitBars: Math.max(5, Math.min(240, parseInt(incoming.maxEntryWaitBars ?? fallback.maxEntryWaitBars, 10) || 45)),
+    allowLongs: incoming.allowLongs !== undefined ? Boolean(incoming.allowLongs) : (fallback.allowLongs !== false),
+    allowShorts: incoming.allowShorts !== undefined ? Boolean(incoming.allowShorts) : (fallback.allowShorts !== false),
+    singleActiveSetup: incoming.singleActiveSetup !== undefined ? Boolean(incoming.singleActiveSetup) : (fallback.singleActiveSetup !== false),
+    requireSweepCandleClose: incoming.requireSweepCandleClose !== undefined ? Boolean(incoming.requireSweepCandleClose) : (fallback.requireSweepCandleClose !== false),
+    minSlAtrMult: Math.max(0, Math.min(5, Number(incoming.minSlAtrMult ?? fallback.minSlAtrMult ?? 1.0))),
+    beTriggerR: Math.max(0, Math.min(5, Number(incoming.beTriggerR ?? fallback.beTriggerR ?? 1.5))),
+    targetRR: Math.max(0.5, Math.min(50, Number(incoming.targetRR ?? fallback.targetRR ?? 5.0))),
+    riskUsd: Math.max(0, Number(incoming.riskUsd ?? fallback.riskUsd ?? 100)),
+    pointValue: Math.max(0.01, Number(incoming.pointValue ?? fallback.pointValue ?? inst.defaultPointValue ?? 100)),
+  };
+}
+
 function buildEnvConfig() {
   const rawSyms = (process.env.SYMBOLS || 'XAUUSD,NAS100')
     .split(',')
     .map((s) => s.trim().toUpperCase())
-    .filter((s) => Boolean(INSTRUMENTS[s]));
+    .filter(Boolean);
+  const baseSyms = rawSyms.length ? rawSyms : ['XAUUSD', 'NAS100'];
 
-  return {
+  const base = {
     cronToken: (process.env.SCAN_SECRET || '').trim(),
     enabled: parseBool(process.env.SCANNER_ENABLED, true),
-    symbols: rawSyms.length ? rawSyms : ['XAUUSD', 'NAS100'],
+    symbols: baseSyms,
     htfMinutes: Math.max(1, Math.min(240, Number(process.env.HTF_MINUTES || 5))),
     ltfMinutes: Math.max(1, Math.min(60, Number(process.env.LTF_MINUTES || 1))),
     htfPivotLen: Number(process.env.HTF_PIVOT_LEN || 2),
+    htfPoolSize: Number(process.env.HTF_POOL_SIZE || 6),
     ltfPivotLen: Number(process.env.LTF_PIVOT_LEN || 6),
     maxChochWaitBars: Number(process.env.MAX_CHOCH_WAIT_BARS || 30),
     maxEntryWaitBars: Number(process.env.MAX_ENTRY_WAIT_BARS || 45),
@@ -66,6 +102,39 @@ function buildEnvConfig() {
       smtpPass: (process.env.SMTP_PASS || '').trim(),
     },
   };
+
+  let envPairs = null;
+  if (process.env.PAIRS_JSON) {
+    try {
+      const parsed = JSON.parse(process.env.PAIRS_JSON);
+      if (Array.isArray(parsed) && parsed.length > 0) envPairs = parsed;
+    } catch {}
+  }
+
+  const pair1 = sanitizePairConfig(
+    envPairs?.[0] || {
+      id: 'pair1',
+      symbol: baseSyms[0] || 'XAUUSD',
+      pointValue: (baseSyms[0] || 'XAUUSD').includes('NAS') ? base.nasContractValue : base.xauContractValue,
+    },
+    base,
+    0
+  );
+  const pair2 = sanitizePairConfig(
+    envPairs?.[1] || {
+      id: 'pair2',
+      enabled: baseSyms.length > 1,
+      symbol: baseSyms[1] || 'NAS100',
+      pointValue: (baseSyms[1] || 'NAS100').includes('NAS') ? base.nasContractValue : base.xauContractValue,
+    },
+    base,
+    1
+  );
+
+  return {
+    ...base,
+    pairConfigs: [pair1, pair2],
+  };
 }
 
 function loadStore() {
@@ -85,19 +154,68 @@ function loadStore() {
     if (v !== undefined && v !== '') mergedChannels[k] = v;
   }
 
+  const hasEnvPairsJson = Boolean(process.env.PAIRS_JSON);
+  let pairConfigs;
+  if (hasEnvPairsJson) {
+    pairConfigs = envCfg.pairConfigs;
+  } else if (Array.isArray(savedCfg.pairConfigs) && savedCfg.pairConfigs.length >= 1) {
+    pairConfigs = [
+      sanitizePairConfig(savedCfg.pairConfigs[0], envCfg.pairConfigs[0], 0),
+      sanitizePairConfig(savedCfg.pairConfigs[1] || {}, envCfg.pairConfigs[1], 1),
+    ];
+  } else {
+    const legacySyms = Array.isArray(savedCfg.symbols) && savedCfg.symbols.length ? savedCfg.symbols : envCfg.symbols;
+    pairConfigs = [
+      sanitizePairConfig(
+        {
+          ...savedCfg,
+          id: 'pair1',
+          symbol: legacySyms[0] || envCfg.pairConfigs[0].symbol,
+          pointValue: (legacySyms[0] || '').includes('NAS')
+            ? (savedCfg.nasContractValue ?? envCfg.nasContractValue)
+            : (savedCfg.xauContractValue ?? envCfg.xauContractValue),
+        },
+        envCfg.pairConfigs[0],
+        0
+      ),
+      sanitizePairConfig(
+        {
+          ...savedCfg,
+          id: 'pair2',
+          enabled: legacySyms.length > 1 || envCfg.pairConfigs[1].enabled,
+          symbol: legacySyms[1] || envCfg.pairConfigs[1].symbol,
+          pointValue: (legacySyms[1] || envCfg.pairConfigs[1].symbol).includes('NAS')
+            ? (savedCfg.nasContractValue ?? envCfg.nasContractValue)
+            : (savedCfg.xauContractValue ?? envCfg.xauContractValue),
+        },
+        envCfg.pairConfigs[1],
+        1
+      ),
+    ];
+  }
+
   const config = {
     ...envCfg,
     ...savedCfg,
+    pairConfigs,
     channels: mergedChannels,
   };
   if (!config.cronToken) {
     config.cronToken = crypto.randomBytes(20).toString('hex');
   }
 
+  const scannerStates = saved.scannerStates || {};
+  for (const pair of pairConfigs) {
+    if (!scannerStates[pair.id] && scannerStates[pair.symbol]) {
+      scannerStates[pair.id] = { ...scannerStates[pair.symbol], pairId: pair.id };
+      delete scannerStates[pair.symbol];
+    }
+  }
+
   const store = {
     config,
     hasRuntimeSave: Boolean(saved.hasRuntimeSave),
-    scannerStates: saved.scannerStates || {},
+    scannerStates,
     alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
   };
   saveStore(store);
@@ -144,6 +262,7 @@ function sanitizeConfigForClient(cfg, unlocked) {
 function getRiskConfig(config = {}) {
   return {
     riskUsd: Number(config.riskUsd || 0),
+    pointValue: config.pointValue != null ? Number(config.pointValue) : undefined,
     xauContractValue: Number(config.xauContractValue || 100),
     nasContractValue: Number(config.nasContractValue || 10),
     targetRR: Number(config.targetRR || 5.0),
@@ -154,7 +273,9 @@ function computeAlertLotMeta(ev, riskConfig) {
   const slDist = ev.entry50 != null && ev.sweepExtreme != null
     ? Math.abs(Number(ev.entry50) - Number(ev.sweepExtreme))
     : null;
-  const pointVal = ev.symbol === 'NAS100' ? riskConfig.nasContractValue : riskConfig.xauContractValue;
+  const pointVal = riskConfig.pointValue != null
+    ? Number(riskConfig.pointValue)
+    : (String(ev.symbol).toUpperCase().includes('NAS') ? riskConfig.nasContractValue : riskConfig.xauContractValue);
   const calc = riskConfig.riskUsd > 0 && slDist > 0
     ? calculateLotSize({ riskUsd: riskConfig.riskUsd, slDistance: slDist, usdPerPointPerLot: pointVal })
     : null;
@@ -166,61 +287,89 @@ function computeAlertLotMeta(ev, riskConfig) {
 
 async function runScanCycle() {
   const config = store.config;
-  const symbols = Array.isArray(config.symbols) && config.symbols.length
-    ? config.symbols.filter((s) => Boolean(INSTRUMENTS[s]))
-    : ['XAUUSD', 'NAS100'];
+  const activePairs = (Array.isArray(config.pairConfigs) && config.pairConfigs.length
+    ? config.pairConfigs
+    : buildEnvConfig().pairConfigs
+  ).filter((p) => p.enabled !== false);
 
-  const { data: marketMap, tvError } = await loadMarketData(symbols, {
+  const { data: marketMap, tvError } = await loadMarketData(activePairs, {
     twelveDataApiKey: config.twelveDataApiKey || '',
-    ltfMinutes: config.ltfMinutes ?? 1,
-    htfMinutes: config.htfMinutes ?? 5,
   });
 
-  const riskConfig = getRiskConfig(config);
   const results = [];
   const emittedAlerts = [];
 
-  for (const symbol of symbols) {
-    const market = marketMap[symbol];
-    const prevState = store.scannerStates[symbol] || null;
+  for (const pair of activePairs) {
+    const market = marketMap[pair.id];
+    const prevState = store.scannerStates[pair.id] || null;
 
     if (!market) {
-      results.push({ symbol, ok: false, error: tvError || 'Market data unavailable' });
+      results.push({ pairId: pair.id, symbol: pair.symbol, ok: false, error: tvError || 'Market data unavailable' });
       continue;
     }
 
     const { nextState, events } = evaluateSetup({
-      symbol,
+      symbol: pair.symbol,
       bars1m: market.bars1m,
       bars5m: market.bars5m,
       prevState,
-      settings: config,
+      settings: pair,
+    });
+
+    const pairRiskConfig = getRiskConfig({
+      ...config,
+      riskUsd: pair.riskUsd,
+      pointValue: pair.pointValue,
+      targetRR: pair.targetRR,
     });
 
     const nowIso = new Date().toISOString();
-    store.scannerStates[symbol] = {
+    store.scannerStates[pair.id] = {
       ...nextState,
-      symbol,
+      pairId: pair.id,
+      symbol: pair.symbol,
+      tvSymbol: pair.tvSymbol,
+      displayName: pair.displayName,
+      decimals: pair.decimals,
+      htfMinutes: pair.htfMinutes,
+      ltfMinutes: pair.ltfMinutes,
+      targetRR: pair.targetRR,
+      riskUsd: pair.riskUsd,
+      pointValue: pair.pointValue,
       dataSource: market.source,
       updatedAt: nowIso,
     };
 
     for (const ev of events) {
-      const delivery = await dispatchAlert(config.channels || {}, ev, riskConfig);
-      const lotMeta = computeAlertLotMeta(ev, riskConfig);
+      const enrichedEv = {
+        ...ev,
+        pairId: pair.id,
+        tvSymbol: pair.tvSymbol,
+        decimals: pair.decimals,
+        htfMinutes: pair.htfMinutes,
+        ltfMinutes: pair.ltfMinutes,
+        targetRR: pair.targetRR,
+      };
+      const delivery = await dispatchAlert(config.channels || {}, enrichedEv, pairRiskConfig);
+      const lotMeta = computeAlertLotMeta(enrichedEv, pairRiskConfig);
       const alertDoc = {
         id: crypto.randomUUID(),
-        symbol: ev.symbol,
-        direction: ev.direction,
-        eventType: ev.eventType,
-        expireReason: ev.expireReason || null,
-        entry50: ev.entry50,
-        mssLine: ev.mssLine,
-        sweepExtreme: ev.sweepExtreme,
-        sweptLevel: ev.sweptLevel,
-        currentPrice: ev.currentPrice,
+        pairId: pair.id,
+        symbol: enrichedEv.symbol,
+        tvSymbol: pair.tvSymbol,
+        decimals: pair.decimals,
+        htfMinutes: pair.htfMinutes,
+        ltfMinutes: pair.ltfMinutes,
+        direction: enrichedEv.direction,
+        eventType: enrichedEv.eventType,
+        expireReason: enrichedEv.expireReason || null,
+        entry50: enrichedEv.entry50,
+        mssLine: enrichedEv.mssLine,
+        sweepExtreme: enrichedEv.sweepExtreme,
+        sweptLevel: enrichedEv.sweptLevel,
+        currentPrice: enrichedEv.currentPrice,
         slDistance: lotMeta.slDistance,
-        suggestedLots: ev.eventType === 'SETUP_EXPIRED' ? null : lotMeta.suggestedLots,
+        suggestedLots: enrichedEv.eventType === 'SETUP_EXPIRED' ? null : lotMeta.suggestedLots,
         delivery,
         createdAt: nowIso,
       };
@@ -230,7 +379,8 @@ async function runScanCycle() {
     }
 
     results.push({
-      symbol,
+      pairId: pair.id,
+      symbol: pair.symbol,
       ok: true,
       dataSource: market.source,
       lastPrice: nextState.lastPrice,
@@ -264,12 +414,15 @@ app.get('/api/state', (req, res) => {
   res.set('Cache-Control', 'no-store');
   const requiresPin = Boolean((process.env.DASHBOARD_PIN || '').trim());
   const unlocked = checkDashboardPin(req);
+  const orderedStates = (store.config.pairConfigs || [])
+    .map((p) => store.scannerStates[p.id])
+    .filter(Boolean);
   res.json({
     requiresPin,
     unlocked,
     hasRuntimeSave: Boolean(store.hasRuntimeSave),
     config: sanitizeConfigForClient(store.config, unlocked),
-    scannerStates: Object.values(store.scannerStates),
+    scannerStates: orderedStates,
     alerts: store.alerts,
   });
 });
@@ -282,40 +435,62 @@ app.post('/api/config', (req, res) => {
   const prev = store.config;
   const keepIfMasked = (val, oldVal) => (val === '********' ? oldVal : String(val ?? oldVal ?? '').trim());
 
-  const symbols = Array.isArray(incoming.symbols) && incoming.symbols.length
-    ? incoming.symbols.filter((s) => Boolean(INSTRUMENTS[s]))
-    : prev.symbols;
+  const prevPairs = Array.isArray(prev.pairConfigs) && prev.pairConfigs.length === 2
+    ? prev.pairConfigs
+    : buildEnvConfig().pairConfigs;
+
+  let pairConfigs;
+  if (Array.isArray(incoming.pairConfigs) && incoming.pairConfigs.length >= 1) {
+    pairConfigs = [
+      sanitizePairConfig(incoming.pairConfigs[0], prevPairs[0], 0),
+      sanitizePairConfig(incoming.pairConfigs[1] || {}, prevPairs[1], 1),
+    ];
+  } else {
+    const symbolsIn = Array.isArray(incoming.symbols) && incoming.symbols.length
+      ? incoming.symbols
+      : prevPairs.map((p) => p.symbol);
+    pairConfigs = [
+      sanitizePairConfig({ ...incoming, id: 'pair1', symbol: symbolsIn[0] || prevPairs[0].symbol }, prevPairs[0], 0),
+      sanitizePairConfig({ ...incoming, id: 'pair2', enabled: symbolsIn.length > 1, symbol: symbolsIn[1] || prevPairs[1].symbol }, prevPairs[1], 1),
+    ];
+  }
+
+  for (let i = 0; i < pairConfigs.length; i++) {
+    const oldP = prevPairs[i];
+    const newP = pairConfigs[i];
+    if (oldP && (oldP.symbol !== newP.symbol || oldP.htfMinutes !== newP.htfMinutes || oldP.ltfMinutes !== newP.ltfMinutes)) {
+      delete store.scannerStates[newP.id];
+    }
+  }
 
   const chIn = incoming.channels || {};
   const chPrev = prev.channels || {};
+  const p1 = pairConfigs[0];
+  const p2 = pairConfigs[1];
 
   store.config = {
     cronToken: incoming.cronToken && incoming.cronToken !== '********' ? String(incoming.cronToken).trim() : prev.cronToken,
     enabled: incoming.enabled !== undefined ? Boolean(incoming.enabled) : prev.enabled,
-    symbols: symbols.length ? symbols : ['XAUUSD', 'NAS100'],
-    htfMinutes: Math.max(1, Math.min(240, parseInt(incoming.htfMinutes ?? prev.htfMinutes, 10) || 5)),
-    ltfMinutes: Math.max(
-      1,
-      Math.min(
-        Math.max(1, Math.min(240, parseInt(incoming.htfMinutes ?? prev.htfMinutes, 10) || 5)),
-        Math.min(60, parseInt(incoming.ltfMinutes ?? prev.ltfMinutes, 10) || 1)
-      )
-    ),
-    htfPivotLen: Math.max(1, Math.min(15, parseInt(incoming.htfPivotLen ?? prev.htfPivotLen, 10) || 2)),
-    ltfPivotLen: Math.max(1, Math.min(10, parseInt(incoming.ltfPivotLen ?? prev.ltfPivotLen, 10) || 6)),
-    maxChochWaitBars: Math.max(5, Math.min(120, parseInt(incoming.maxChochWaitBars ?? prev.maxChochWaitBars, 10) || 30)),
-    maxEntryWaitBars: Math.max(5, Math.min(240, parseInt(incoming.maxEntryWaitBars ?? prev.maxEntryWaitBars, 10) || 45)),
-    allowLongs: incoming.allowLongs !== undefined ? Boolean(incoming.allowLongs) : prev.allowLongs,
-    allowShorts: incoming.allowShorts !== undefined ? Boolean(incoming.allowShorts) : prev.allowShorts,
-    singleActiveSetup: incoming.singleActiveSetup !== undefined ? Boolean(incoming.singleActiveSetup) : prev.singleActiveSetup,
-    requireSweepCandleClose: incoming.requireSweepCandleClose !== undefined ? Boolean(incoming.requireSweepCandleClose) : prev.requireSweepCandleClose,
-    minSlAtrMult: Math.max(0, Math.min(5, Number(incoming.minSlAtrMult ?? prev.minSlAtrMult ?? 1.0))),
-    beTriggerR: Math.max(0, Math.min(5, Number(incoming.beTriggerR ?? prev.beTriggerR ?? 1.5))),
-    targetRR: Math.max(0.5, Math.min(50, Number(incoming.targetRR ?? prev.targetRR ?? 5.0))),
+    pairConfigs,
+    symbols: pairConfigs.filter((p) => p.enabled !== false).map((p) => p.symbol),
+    htfMinutes: p1.htfMinutes,
+    ltfMinutes: p1.ltfMinutes,
+    htfPivotLen: p1.htfPivotLen,
+    htfPoolSize: p1.htfPoolSize,
+    ltfPivotLen: p1.ltfPivotLen,
+    maxChochWaitBars: p1.maxChochWaitBars,
+    maxEntryWaitBars: p1.maxEntryWaitBars,
+    allowLongs: p1.allowLongs,
+    allowShorts: p1.allowShorts,
+    singleActiveSetup: p1.singleActiveSetup,
+    requireSweepCandleClose: p1.requireSweepCandleClose,
+    minSlAtrMult: p1.minSlAtrMult,
+    beTriggerR: p1.beTriggerR,
+    targetRR: p1.targetRR,
     twelveDataApiKey: keepIfMasked(incoming.twelveDataApiKey, prev.twelveDataApiKey),
-    riskUsd: Math.max(0, Number(incoming.riskUsd ?? prev.riskUsd ?? 100)),
-    xauContractValue: Math.max(0.01, Number(incoming.xauContractValue ?? prev.xauContractValue ?? 100)),
-    nasContractValue: Math.max(0.01, Number(incoming.nasContractValue ?? prev.nasContractValue ?? 10)),
+    riskUsd: p1.riskUsd,
+    xauContractValue: p1.symbol.includes('XAU') ? p1.pointValue : (p2.symbol.includes('XAU') ? p2.pointValue : prev.xauContractValue),
+    nasContractValue: p2.symbol.includes('NAS') ? p2.pointValue : (p1.symbol.includes('NAS') ? p1.pointValue : prev.nasContractValue),
     channels: {
       telegramEnabled: chIn.telegramEnabled !== undefined ? Boolean(chIn.telegramEnabled) : chPrev.telegramEnabled,
       telegramBotToken: keepIfMasked(chIn.telegramBotToken, chPrev.telegramBotToken),
@@ -359,23 +534,38 @@ app.post('/api/test-alert', async (req, res) => {
     return res.status(403).json({ error: 'Invalid Dashboard PIN' });
   }
   try {
-    const symbol = req.body?.symbol && INSTRUMENTS[req.body.symbol] ? req.body.symbol : 'XAUUSD';
+    const pairs = store.config.pairConfigs || [];
+    const matchedPair = (req.body?.pairId && pairs.find((p) => p.id === req.body.pairId))
+      || (req.body?.symbol && pairs.find((p) => p.symbol === String(req.body.symbol).toUpperCase()))
+      || pairs[0];
+    const rawSym = String(req.body?.symbol || matchedPair?.symbol || 'XAUUSD').toUpperCase();
+    const inst = resolveInstrument(rawSym, { ltfMinutes: matchedPair?.ltfMinutes || 1 });
     const channels = req.body?.channels ? { ...store.config.channels, ...req.body.channels } : store.config.channels;
     const riskConfig = getRiskConfig({
-      riskUsd: req.body?.riskUsd ?? store.config.riskUsd ?? 100,
-      xauContractValue: req.body?.xauContractValue ?? store.config.xauContractValue ?? 100,
-      nasContractValue: req.body?.nasContractValue ?? store.config.nasContractValue ?? 1,
+      riskUsd: req.body?.riskUsd ?? matchedPair?.riskUsd ?? store.config.riskUsd ?? 100,
+      pointValue: req.body?.pointValue ?? matchedPair?.pointValue ?? inst.defaultPointValue,
+      targetRR: matchedPair?.targetRR ?? store.config.targetRR ?? 5.0,
     });
 
+    const sample = inst.key.includes('XAU')
+      ? { entry50: 3558.50, mssLine: 3562.00, sweepExtreme: 3555.00, sweptLevel: 3556.20, currentPrice: 3562.40 }
+      : inst.key.includes('XAG')
+        ? { entry50: 42.185, mssLine: 42.260, sweepExtreme: 42.110, sweptLevel: 42.135, currentPrice: 42.275 }
+        : inst.key.includes('NAS')
+          ? { entry50: 27385.0, mssLine: 27410.0, sweepExtreme: 27360.0, sweptLevel: 27368.5, currentPrice: 27412.5 }
+          : { entry50: 1.0850, mssLine: 1.0860, sweepExtreme: 1.0840, sweptLevel: 1.0843, currentPrice: 1.0862 };
+
     const testEvent = {
-      symbol,
+      pairId: matchedPair?.id || 'pair1',
+      symbol: inst.key,
+      tvSymbol: inst.tvSymbol,
+      decimals: inst.decimals,
+      htfMinutes: matchedPair?.htfMinutes ?? 5,
+      ltfMinutes: matchedPair?.ltfMinutes ?? 1,
+      targetRR: riskConfig.targetRR,
       direction: 'LONG',
       eventType: 'TEST',
-      entry50: symbol === 'XAUUSD' ? 3558.50 : 27385.0,
-      mssLine: symbol === 'XAUUSD' ? 3562.00 : 27410.0,
-      sweepExtreme: symbol === 'XAUUSD' ? 3555.00 : 27360.0,
-      sweptLevel: symbol === 'XAUUSD' ? 3556.20 : 27368.5,
-      currentPrice: symbol === 'XAUUSD' ? 3562.40 : 27412.5,
+      ...sample,
     };
 
     const delivery = await dispatchAlert(channels, testEvent, riskConfig);
