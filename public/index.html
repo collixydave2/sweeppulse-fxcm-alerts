@@ -262,12 +262,12 @@
               <input type="number" id="cfgLtfPivot" value="6" min="1" max="10" class="w-full rounded-lg px-3 py-2 text-sm" />
             </label>
             <label class="block space-y-1">
-              <span class="text-slate-300">Max Intrabar Bars Wait for CHoCH</span>
-              <input type="number" id="cfgMaxChoch" value="90" min="5" max="360" class="w-full rounded-lg px-3 py-2 text-sm" />
+              <span class="text-slate-300">Max 1m Bars Wait for CHoCH</span>
+              <input type="number" id="cfgMaxChoch" value="30" min="5" max="120" class="w-full rounded-lg px-3 py-2 text-sm" />
             </label>
             <label class="block space-y-1">
-              <span class="text-slate-300">Max Intrabar Bars Wait for 50% Tap</span>
-              <input type="number" id="cfgMaxEntry" value="135" min="5" max="720" class="w-full rounded-lg px-3 py-2 text-sm" />
+              <span class="text-slate-300">Max 1m Bars Wait for 50% Tap</span>
+              <input type="number" id="cfgMaxEntry" value="45" min="5" max="240" class="w-full rounded-lg px-3 py-2 text-sm" />
             </label>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-2 border-t border-slate-800">
@@ -712,8 +712,8 @@
         `LTF_MINUTES=${cfg?.ltfMinutes ?? 1}`,
         `HTF_PIVOT_LEN=${cfg?.htfPivotLen ?? 2}`,
         `LTF_PIVOT_LEN=${cfg?.ltfPivotLen ?? 6}`,
-        `MAX_CHOCH_WAIT_BARS=${cfg?.maxChochWaitBars ?? 90}`,
-        `MAX_ENTRY_WAIT_BARS=${cfg?.maxEntryWaitBars ?? 135}`,
+        `MAX_CHOCH_WAIT_BARS=${cfg?.maxChochWaitBars ?? 30}`,
+        `MAX_ENTRY_WAIT_BARS=${cfg?.maxEntryWaitBars ?? 45}`,
         `ALLOW_LONGS=${cfg?.allowLongs !== false}`,
         `ALLOW_SHORTS=${cfg?.allowShorts !== false}`,
         `SINGLE_ACTIVE_SETUP=${cfg?.singleActiveSetup !== false}`,
@@ -747,8 +747,8 @@
       document.getElementById('cfgLtfMinutes').value = cfg.ltfMinutes ?? 1;
       document.getElementById('cfgHtfPivot').value = cfg.htfPivotLen ?? 2;
       document.getElementById('cfgLtfPivot').value = cfg.ltfPivotLen ?? 6;
-      document.getElementById('cfgMaxChoch').value = cfg.maxChochWaitBars ?? 90;
-      document.getElementById('cfgMaxEntry').value = cfg.maxEntryWaitBars ?? 135;
+      document.getElementById('cfgMaxChoch').value = cfg.maxChochWaitBars ?? 30;
+      document.getElementById('cfgMaxEntry').value = cfg.maxEntryWaitBars ?? 45;
       document.getElementById('cfgRiskUsd').value = cfg.riskUsd ?? 100;
       document.getElementById('cfgXauContract').value = cfg.xauContractValue ?? 100;
       document.getElementById('cfgNasContract').value = cfg.nasContractValue ?? 10;
@@ -800,8 +800,8 @@
         ltfMinutes: parseInt(document.getElementById('cfgLtfMinutes').value || '1', 10),
         htfPivotLen: parseInt(document.getElementById('cfgHtfPivot').value || '2', 10),
         ltfPivotLen: parseInt(document.getElementById('cfgLtfPivot').value || '6', 10),
-        maxChochWaitBars: parseInt(document.getElementById('cfgMaxChoch').value || '90', 10),
-        maxEntryWaitBars: parseInt(document.getElementById('cfgMaxEntry').value || '135', 10),
+        maxChochWaitBars: parseInt(document.getElementById('cfgMaxChoch').value || '30', 10),
+        maxEntryWaitBars: parseInt(document.getElementById('cfgMaxEntry').value || '45', 10),
         riskUsd: Number(document.getElementById('cfgRiskUsd').value || 0),
         xauContractValue: Number(document.getElementById('cfgXauContract').value || 100),
         nasContractValue: Number(document.getElementById('cfgNasContract').value || 10),
