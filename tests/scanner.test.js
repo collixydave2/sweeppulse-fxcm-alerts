@@ -86,7 +86,7 @@ assert.equal(tapRes.events.length, 1, 'Should emit ENTRY_50_TAPPED');
 assert.equal(tapRes.events[0].eventType, 'ENTRY_50_TAPPED');
 assert.equal(tapRes.nextState.bullWait50, false, 'Should disarm after tap so no duplicates');
 assert.equal(tapRes.nextState.inTrade, true, 'Should lock active trade under singleActiveSetup');
-assert.equal(tapRes.nextState.tradeTp, 116, 'Default 1:5 TP should be 101 + (101 - 98) * 5 = 116');
+assert.equal(tapRes.nextState.tradeTp, 131, 'Default 1:10 TP should be 101 + (101 - 98) * 10 = 131');
 
 // Step 3b: Verify second overlapping sweep + CHoCH does NOT fire while Trade 1 is still active
 const bars5mWithSecondSweep = makeBars(t0, 300, [

@@ -71,7 +71,7 @@
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold card-slot-tag">Pair 1</span>
-                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">5m / 1m</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">5m / 1m (10R)</span>
               </div>
               <h3 class="text-lg font-bold text-white card-title">FX:XAUUSD</h3>
             </div>
@@ -103,13 +103,13 @@
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-xs uppercase tracking-wider text-sky-400 font-semibold card-slot-tag">Pair 2</span>
-                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">5m / 1m</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">15m / 1m (10R)</span>
               </div>
-              <h3 class="text-lg font-bold text-white card-title">FX:NAS100</h3>
+              <h3 class="text-lg font-bold text-white card-title">FX:XAGUSD</h3>
             </div>
             <div class="flex items-center gap-2">
               <button type="button" class="calc-fill-btn hidden text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">Calc Lot</button>
-              <a href="https://www.tradingview.com/chart/?symbol=FX%3ANAS100&interval=1" target="_blank" rel="noopener noreferrer"
+              <a href="https://www.tradingview.com/chart/?symbol=FX%3AXAGUSD&interval=1" target="_blank" rel="noopener noreferrer"
                  class="card-chart-link text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Chart ↗</a>
             </div>
           </div>
@@ -119,7 +119,7 @@
               <div class="text-base font-bold text-white mono state-price">--</div>
             </div>
             <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
-              <div class="text-slate-400 state-pool-label">5m Pool (High / Low)</div>
+              <div class="text-slate-400 state-pool-label">15m Pool (High / Low)</div>
               <div class="text-sm font-semibold text-slate-200 mono state-pools">-- / --</div>
             </div>
           </div>
@@ -219,9 +219,9 @@
             <div class="text-[11px] text-slate-500">1:2 Risk-to-Reward</div>
           </div>
           <div>
-            <div class="text-xs text-slate-400" id="calcOutTp5Label">5R Target Price</div>
+            <div class="text-xs text-slate-400" id="calcOutTp5Label">10R Target Price</div>
             <div id="calcOutTp3" class="text-base font-bold text-sky-300 mono">--</div>
-            <div class="text-[11px] text-slate-500" id="calcOutTp5Sub">1:5 Risk-to-Reward</div>
+            <div class="text-[11px] text-slate-500" id="calcOutTp5Sub">1:10 Risk-to-Reward</div>
           </div>
         </div>
       </div>
@@ -486,7 +486,7 @@
     }
 
     let calcCustomDecimals = 2;
-    let calcCustomTargetRR = 5.0;
+    let calcCustomTargetRR = 10.0;
 
     function recalcLots() {
       const sym = calcSymbol.value;
@@ -608,7 +608,7 @@
     function fillCalculator(symbol, entry, sl, meta = {}) {
       const norm = String(symbol || 'XAUUSD').toUpperCase();
       calcCustomDecimals = meta.decimals ?? (norm.includes('XAG') ? 3 : 2);
-      calcCustomTargetRR = Number(meta.targetRR ?? 5.0);
+      calcCustomTargetRR = Number(meta.targetRR ?? 10.0);
       calcSymbol.value = ['XAUUSD', 'XAGUSD', 'NAS100'].includes(norm) ? norm : 'CUSTOM';
       calcSymbol.dispatchEvent(new Event('change'));
       if (meta.pointValue != null) {
@@ -652,8 +652,9 @@
         const badgeCls = idx === 0
           ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
           : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
-        const defSym = idx === 0 ? 'XAUUSD' : 'NAS100';
-        const defPv = idx === 0 ? '100' : '10';
+        const defSym = idx === 0 ? 'XAUUSD' : 'XAGUSD';
+        const defHtf = idx === 0 ? '5' : '15';
+        const defPv = '100';
         return `
           <div class="glass rounded-2xl p-5 space-y-4 border border-slate-700/70" data-pair-card="${idx}">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -685,7 +686,7 @@
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-800">
               <label class="block space-y-1">
                 <span class="text-slate-300">Sweep TF (min)</span>
-                <input type="number" id="p${idx}_htfMinutes" value="5" min="1" max="240" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+                <input type="number" id="p${idx}_htfMinutes" value="${defHtf}" min="1" max="240" class="w-full rounded-lg px-3 py-2 text-sm mono" />
               </label>
               <label class="block space-y-1">
                 <span class="text-slate-300">Intrabar (Min 1m)</span>
@@ -693,7 +694,7 @@
               </label>
               <label class="block space-y-1">
                 <span class="text-slate-300">Target TP (R:R)</span>
-                <input type="number" id="p${idx}_targetRR" value="5.0" min="0.5" max="50" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+                <input type="number" id="p${idx}_targetRR" value="10.0" min="0.5" max="50" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
               </label>
               <label class="block space-y-1">
                 <span class="text-slate-300">Sweep Pivot L/R</span>
@@ -835,15 +836,15 @@
       if (Array.isArray(cfg?.pairConfigs) && cfg.pairConfigs.length >= 1) {
         return [
           cfg.pairConfigs[0],
-          cfg.pairConfigs[1] || { ...cfg.pairConfigs[0], id: 'pair2', enabled: false, symbol: 'NAS100', pointValue: 10 },
+          cfg.pairConfigs[1] || { ...cfg.pairConfigs[0], id: 'pair2', enabled: false, symbol: 'XAGUSD', htfMinutes: 15, pointValue: 100 },
         ];
       }
-      const syms = Array.isArray(cfg?.symbols) && cfg.symbols.length ? cfg.symbols : ['XAUUSD', 'NAS100'];
+      const syms = Array.isArray(cfg?.symbols) && cfg.symbols.length ? cfg.symbols : ['XAUUSD', 'XAGUSD'];
       const mkPair = (idx, sym, enabled) => ({
         id: idx === 0 ? 'pair1' : 'pair2',
         enabled,
         symbol: sym,
-        htfMinutes: cfg?.htfMinutes ?? 5,
+        htfMinutes: idx === 1 && sym.includes('XAG') ? 15 : (cfg?.htfMinutes ?? (idx === 0 ? 5 : 15)),
         ltfMinutes: cfg?.ltfMinutes ?? 1,
         htfPivotLen: cfg?.htfPivotLen ?? 2,
         htfPoolSize: cfg?.htfPoolSize ?? 6,
@@ -856,11 +857,11 @@
         requireSweepCandleClose: cfg?.requireSweepCandleClose !== false,
         minSlAtrMult: cfg?.minSlAtrMult ?? 1.0,
         beTriggerR: cfg?.beTriggerR ?? 1.5,
-        targetRR: cfg?.targetRR ?? 5.0,
+        targetRR: cfg?.targetRR ?? 10.0,
         riskUsd: cfg?.riskUsd ?? 100,
         pointValue: sym.includes('NAS') ? (cfg?.nasContractValue ?? 10) : (cfg?.xauContractValue ?? 100),
       });
-      return [mkPair(0, syms[0] || 'XAUUSD', true), mkPair(1, syms[1] || 'NAS100', syms.length > 1)];
+      return [mkPair(0, syms[0] || 'XAUUSD', true), mkPair(1, syms[1] || 'XAGUSD', syms.length > 1)];
     }
 
     function formatTvSymbolDisplay(rawSym) {
@@ -875,12 +876,12 @@
         const card = document.querySelector(`[data-pair-id="${pairId}"]`);
         if (!card) return;
         const tvSym = formatTvSymbolDisplay(p.symbol);
-        const htfM = p.htfMinutes ?? 5;
+        const htfM = p.htfMinutes ?? (idx === 0 ? 5 : 15);
         const ltfM = p.ltfMinutes ?? 1;
         card.classList.toggle('opacity-55', p.enabled === false);
         card.querySelector('.card-slot-tag').textContent = `Pair ${idx + 1}${p.enabled === false ? ' (Paused)' : ''}`;
         card.querySelector('.card-title').textContent = tvSym;
-        card.querySelector('.card-tf-badge').textContent = `${htfM}m / ${ltfM}m (${p.targetRR ?? 5}R)`;
+        card.querySelector('.card-tf-badge').textContent = `${htfM}m / ${ltfM}m (${p.targetRR ?? 10}R)`;
         card.querySelector('.state-pool-label').textContent = `${htfM}m Pool (High / Low)`;
         card.querySelector('.card-chart-link').href = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSym)}&interval=${ltfM}`;
       });
@@ -920,7 +921,7 @@
         `REQUIRE_SWEEP_CANDLE_CLOSE=${p1.requireSweepCandleClose !== false}`,
         `MIN_SL_ATR_MULT=${p1.minSlAtrMult ?? 1.0}`,
         `BE_TRIGGER_R=${p1.beTriggerR ?? 1.5}`,
-        `TARGET_RR=${p1.targetRR ?? 5.0}`,
+        `TARGET_RR=${p1.targetRR ?? 10.0}`,
         `RISK_USD=${p1.riskUsd ?? 100}`,
         `PAIRS_JSON=${JSON.stringify(pairs)}`,
         `TELEGRAM_ENABLED=${Boolean(ch.telegramEnabled)}`,
@@ -946,18 +947,18 @@
 
       pairs.forEach((p, idx) => {
         document.getElementById(`p${idx}_enabled`).checked = p.enabled !== false;
-        const symClean = String(p.symbol || (idx === 0 ? 'XAUUSD' : 'NAS100')).toUpperCase();
+        const symClean = String(p.symbol || (idx === 0 ? 'XAUUSD' : 'XAGUSD')).toUpperCase();
         document.getElementById(`p${idx}_symbol`).value = symClean;
         const presetMatch = PAIR_PRESETS.find((pr) => pr.sym === symClean.replace(/^FX:/, ''));
         document.getElementById(`p${idx}_preset`).value = presetMatch ? presetMatch.sym : 'CUSTOM';
-        document.getElementById(`p${idx}_htfMinutes`).value = p.htfMinutes ?? 5;
+        document.getElementById(`p${idx}_htfMinutes`).value = p.htfMinutes ?? (idx === 0 ? 5 : 15);
         document.getElementById(`p${idx}_ltfMinutes`).value = p.ltfMinutes ?? 1;
         document.getElementById(`p${idx}_htfPivotLen`).value = p.htfPivotLen ?? 2;
         document.getElementById(`p${idx}_htfPoolSize`).value = p.htfPoolSize ?? 6;
         document.getElementById(`p${idx}_ltfPivotLen`).value = p.ltfPivotLen ?? 6;
         document.getElementById(`p${idx}_maxChoch`).value = p.maxChochWaitBars ?? 30;
         document.getElementById(`p${idx}_maxEntry`).value = p.maxEntryWaitBars ?? 45;
-        document.getElementById(`p${idx}_targetRR`).value = p.targetRR ?? 5.0;
+        document.getElementById(`p${idx}_targetRR`).value = p.targetRR ?? 10.0;
         document.getElementById(`p${idx}_minSlAtr`).value = p.minSlAtrMult ?? 1.0;
         document.getElementById(`p${idx}_beTriggerR`).value = p.beTriggerR ?? 1.5;
         document.getElementById(`p${idx}_riskUsd`).value = p.riskUsd ?? 100;
@@ -995,19 +996,19 @@
     function readConfigForm() {
       const pairConfigs = [0, 1].map((idx) => {
         const id = idx === 0 ? 'pair1' : 'pair2';
-        const symbol = (document.getElementById(`p${idx}_symbol`).value || (idx === 0 ? 'XAUUSD' : 'NAS100')).trim().toUpperCase();
+        const symbol = (document.getElementById(`p${idx}_symbol`).value || (idx === 0 ? 'XAUUSD' : 'XAGUSD')).trim().toUpperCase();
         return {
           id,
           enabled: document.getElementById(`p${idx}_enabled`).checked,
           symbol,
-          htfMinutes: parseInt(document.getElementById(`p${idx}_htfMinutes`).value || '5', 10),
+          htfMinutes: parseInt(document.getElementById(`p${idx}_htfMinutes`).value || (idx === 0 ? '5' : '15'), 10),
           ltfMinutes: parseInt(document.getElementById(`p${idx}_ltfMinutes`).value || '1', 10),
           htfPivotLen: parseInt(document.getElementById(`p${idx}_htfPivotLen`).value || '2', 10),
           htfPoolSize: parseInt(document.getElementById(`p${idx}_htfPoolSize`).value || '6', 10),
           ltfPivotLen: parseInt(document.getElementById(`p${idx}_ltfPivotLen`).value || '6', 10),
           maxChochWaitBars: parseInt(document.getElementById(`p${idx}_maxChoch`).value || '30', 10),
           maxEntryWaitBars: parseInt(document.getElementById(`p${idx}_maxEntry`).value || '45', 10),
-          targetRR: Number(document.getElementById(`p${idx}_targetRR`).value || 5.0),
+          targetRR: Number(document.getElementById(`p${idx}_targetRR`).value || 10.0),
           minSlAtrMult: Number(document.getElementById(`p${idx}_minSlAtr`).value ?? 1.0),
           beTriggerR: Number(document.getElementById(`p${idx}_beTriggerR`).value ?? 1.5),
           riskUsd: Number(document.getElementById(`p${idx}_riskUsd`).value || 0),

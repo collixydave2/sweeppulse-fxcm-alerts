@@ -5,7 +5,7 @@ indicator("SweepPulse: 5m Liquidity Sweep -> 1m CHoCH -> 50% Entry (1m & 5m Non-
 // INPUTS
 // ============================================================================
 grpSwings   = "Swing & Structure Settings"
-htfTf       = input.timeframe("5", "Liquidity Sweep Timeframe", group=grpSwings)
+htfTf       = input.timeframe("5", "Liquidity Sweep Timeframe", group=grpSwings, tooltip="Default 5m (Gold XAUUSD). Switch to 15m on Silver (XAGUSD).")
 ltfTf       = input.timeframe("1", "Intrabar Confirmation Timeframe (Min 1m)", group=grpSwings, tooltip="Minimum intrabar timeframe used for CHoCH & 50% entry evaluation (default 1m; change to 2m, 3m, 5m, etc. as needed). Works on any chart timeframe >= this value.")
 htfPivotLen = input.int(2, "Sweep TF Pivot Lookback (Bars Left/Right)", minval=1, maxval=15, group=grpSwings)
 htfPoolSize = input.int(6, "Sweep TF Untapped Liquidity Levels to Track", minval=1, maxval=15, group=grpSwings)
@@ -18,7 +18,7 @@ minSlAtrMult            = input.float(1.0, "Min SL Size (x Intrabar ATR, 0 = Off
 beTriggerR              = input.float(1.5, "Move SL to Break-Even at (+R, 0 = Off)", minval=0.0, maxval=5.0, step=0.5, group=grpSetup, tooltip="Moves SL to Entry (0R) once price reaches +1.5R in profit so winners don't turn into -1R losses.")
 maxChochWaitBars        = input.int(30, "Max Intrabar Bars to Wait for CHoCH After Sweep", minval=5, maxval=120, group=grpSetup)
 maxEntryWaitBars        = input.int(45, "Max Intrabar Bars to Wait for 50% Retrace", minval=5, maxval=240, group=grpSetup)
-targetRR                = input.float(5.0, "Target Take-Profit (R:R Multiple)", minval=0.5, maxval=50.0, step=0.5, group=grpSetup)
+targetRR                = input.float(10.0, "Target Take-Profit (R:R Multiple)", minval=0.5, maxval=50.0, step=0.5, group=grpSetup)
 allowLongs              = input.bool(true, "Enable Long Setups", group=grpSetup)
 allowShorts             = input.bool(true, "Enable Short Setups", group=grpSetup)
 

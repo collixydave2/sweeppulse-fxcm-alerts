@@ -23,11 +23,13 @@ function parseBool(val, fallback) {
 
 function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
   const defaultId = idx === 0 ? 'pair1' : 'pair2';
-  const rawSym = String(incoming.symbol ?? fallback.symbol ?? (idx === 0 ? 'XAUUSD' : 'NAS100'))
+  const defaultSym = idx === 0 ? 'XAUUSD' : 'XAGUSD';
+  const defaultHtf = idx === 0 ? 5 : 15;
+  const rawSym = String(incoming.symbol ?? fallback.symbol ?? defaultSym)
     .trim()
-    .toUpperCase() || (idx === 0 ? 'XAUUSD' : 'NAS100');
+    .toUpperCase() || defaultSym;
   const inst = resolveInstrument(rawSym);
-  const htfMinutes = Math.max(1, Math.min(240, parseInt(incoming.htfMinutes ?? fallback.htfMinutes, 10) || 5));
+  const htfMinutes = Math.max(1, Math.min(240, parseInt(incoming.htfMinutes ?? fallback.htfMinutes, 10) || defaultHtf));
   const ltfMinutes = Math.max(1, Math.min(htfMinutes, Math.min(60, parseInt(incoming.ltfMinutes ?? fallback.ltfMinutes, 10) || 1)));
   return {
     id: String(incoming.id || fallback.id || defaultId),
@@ -49,18 +51,18 @@ function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
     requireSweepCandleClose: incoming.requireSweepCandleClose !== undefined ? Boolean(incoming.requireSweepCandleClose) : (fallback.requireSweepCandleClose !== false),
     minSlAtrMult: Math.max(0, Math.min(5, Number(incoming.minSlAtrMult ?? fallback.minSlAtrMult ?? 1.0))),
     beTriggerR: Math.max(0, Math.min(5, Number(incoming.beTriggerR ?? fallback.beTriggerR ?? 1.5))),
-    targetRR: Math.max(0.5, Math.min(50, Number(incoming.targetRR ?? fallback.targetRR ?? 5.0))),
+    targetRR: Math.max(0.5, Math.min(50, Number(incoming.targetRR ?? fallback.targetRR ?? 10.0))),
     riskUsd: Math.max(0, Number(incoming.riskUsd ?? fallback.riskUsd ?? 100)),
     pointValue: Math.max(0.01, Number(incoming.pointValue ?? fallback.pointValue ?? inst.defaultPointValue ?? 100)),
   };
 }
 
 function buildEnvConfig() {
-  const rawSyms = (process.env.SYMBOLS || 'XAUUSD,NAS100')
+  const rawSyms = (process.env.SYMBOLS || 'XAUUSD,XAGUSD')
     .split(',')
     .map((s) => s.trim().toUpperCase())
     .filter(Boolean);
-  const baseSyms = rawSyms.length ? rawSyms : ['XAUUSD', 'NAS100'];
+  const baseSyms = rawSyms.length ? rawSyms : ['XAUUSD', 'XAGUSD'];
 
   const base = {
     cronToken: (process.env.SCAN_SECRET || '').trim(),
@@ -79,7 +81,7 @@ function buildEnvConfig() {
     requireSweepCandleClose: parseBool(process.env.REQUIRE_SWEEP_CANDLE_CLOSE, true),
     minSlAtrMult: Number(process.env.MIN_SL_ATR_MULT ?? 1.0),
     beTriggerR: Number(process.env.BE_TRIGGER_R ?? 1.5),
-    targetRR: Number(process.env.TARGET_RR || 5.0),
+    targetRR: Number(process.env.TARGET_RR || 10.0),
     twelveDataApiKey: (process.env.TWELVE_DATA_API_KEY || '').trim(),
     riskUsd: Number(process.env.RISK_USD || 100),
     xauContractValue: Number(process.env.XAU_CONTRACT_VALUE || 100),
@@ -111,11 +113,14 @@ function buildEnvConfig() {
     } catch {}
   }
 
+  const sym1 = baseSyms[0] || 'XAUUSD';
+  const sym2 = baseSyms[1] || 'XAGUSD';
   const pair1 = sanitizePairConfig(
     envPairs?.[0] || {
       id: 'pair1',
-      symbol: baseSyms[0] || 'XAUUSD',
-      pointValue: (baseSyms[0] || 'XAUUSD').includes('NAS') ? base.nasContractValue : base.xauContractValue,
+      symbol: sym1,
+      htfMinutes: sym1.includes('XAG') ? 15 : base.htfMinutes,
+      pointValue: sym1.includes('NAS') ? base.nasContractValue : base.xauContractValue,
     },
     base,
     0
@@ -124,8 +129,9 @@ function buildEnvConfig() {
     envPairs?.[1] || {
       id: 'pair2',
       enabled: baseSyms.length > 1,
-      symbol: baseSyms[1] || 'NAS100',
-      pointValue: (baseSyms[1] || 'NAS100').includes('NAS') ? base.nasContractValue : base.xauContractValue,
+      symbol: sym2,
+      htfMinutes: sym2.includes('XAG') ? 15 : (process.env.HTF_MINUTES ? base.htfMinutes : 15),
+      pointValue: sym2.includes('NAS') ? base.nasContractValue : base.xauContractValue,
     },
     base,
     1
