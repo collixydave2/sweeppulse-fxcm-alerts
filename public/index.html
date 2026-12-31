@@ -357,6 +357,7 @@
             </button>
           </div>
         </div>
+        <div id="inlineSettingsStatus" class="hidden rounded-xl p-4 text-sm border"></div>
       </form>
     </section>
 
@@ -789,6 +790,18 @@
       showToast('.env block copied! Paste into Render / Koyeb Environment Variables.', 'success');
     });
 
+    const inlineSettingsStatus = document.getElementById('inlineSettingsStatus');
+    function showInlineStatus(html, kind = 'info') {
+      const styles = {
+        info: 'bg-sky-500/15 border-sky-500/40 text-sky-200',
+        success: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200',
+        error: 'bg-rose-500/15 border-rose-500/40 text-rose-200',
+      };
+      inlineSettingsStatus.className = `rounded-xl p-4 text-sm border ${styles[kind] || styles.info}`;
+      inlineSettingsStatus.innerHTML = html;
+      inlineSettingsStatus.classList.remove('hidden');
+    }
+
     async function saveConfig() {
       const payload = readConfigForm();
       const res = await fetch('/api/config', {
@@ -799,13 +812,16 @@
       const data = await res.json();
       if (!res.ok) {
         showToast(data.error || 'Failed to save settings', 'error');
+        showInlineStatus(data.error || 'Failed to save settings', 'error');
         return false;
       }
       currentConfig = data.config;
       updateCronAndEnvDisplay(currentConfig);
       calcRiskUsd.value = currentConfig.riskUsd ?? 100;
       recalcLots();
-      showToast('Settings saved! Copy the .env block in the 24/7 tab to persist across cloud restarts.', 'success');
+      const msg = 'Settings saved! Copy the .env block in the 24/7 tab to persist across cloud restarts.';
+      showToast(msg, 'success');
+      showInlineStatus(msg, 'success');
       return true;
     }
 
@@ -815,18 +831,41 @@
     });
 
     document.getElementById('testAlertBtn').addEventListener('click', async () => {
-      if (!(await saveConfig())) return;
-      showToast('Dispatching test alert with Lot Size to enabled channels...', 'info');
-      const res = await fetch('/api/test-alert', {
-        method: 'POST',
-        headers: apiHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ symbol: 'XAUUSD' }),
-      });
-      const data = await res.json();
-      if (!res.ok) return showToast(`Test failed: ${data.error}`, 'error');
-      const summary = Object.entries(data.delivery || {}).map(([k, v]) => `${k}: ${v}`).join(' | ');
-      showToast(`Test dispatched → ${summary}`, 'success');
-      await refreshState();
+      const btn = document.getElementById('testAlertBtn');
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+      try {
+        if (!(await saveConfig())) return;
+        showInlineStatus('Dispatching test alert to enabled channels...', 'info');
+        const res = await fetch('/api/test-alert', {
+          method: 'POST',
+          headers: apiHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ symbol: 'XAUUSD' }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(`Test failed: ${data.error}`, 'error');
+          showInlineStatus(`Test failed: ${data.error}`, 'error');
+          return;
+        }
+        const entries = Object.entries(data.delivery || {});
+        const hasError = entries.some(([, v]) => String(v).startsWith('error') || String(v).startsWith('skipped'));
+        const summary = entries.map(([k, v]) => `${k}: ${v}`).join(' | ');
+        const badges = entries.map(([k, v]) => {
+          const ok = String(v).startsWith('sent');
+          const cls = ok ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : (v === 'disabled' ? 'bg-slate-800 text-slate-400 border-slate-700' : 'bg-rose-500/20 text-rose-300 border-rose-500/40');
+          return `<div class="px-2.5 py-1.5 rounded-lg border text-xs ${cls}"><strong>${k}:</strong> ${v}</div>`;
+        }).join('');
+        showToast(`Test dispatched → ${summary}`, hasError ? 'info' : 'success');
+        showInlineStatus(`<div class="font-semibold mb-2">Test Alert Delivery Results:</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${badges}</div>`, hasError ? 'info' : 'success');
+        await refreshState();
+      } catch (err) {
+        showToast(`Test error: ${err.message}`, 'error');
+        showInlineStatus(`Test error: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send Test Alert';
+      }
     });
 
     async function triggerLiveScan() {
