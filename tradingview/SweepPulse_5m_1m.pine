@@ -121,14 +121,14 @@ f_htfSweepTracker() =>
     float latest5mHigh = array.size(swingHighs) > 0 ? array.get(swingHighs, array.size(swingHighs) - 1) : na
     float latest5mLow  = array.size(swingLows)  > 0 ? array.get(swingLows,  array.size(swingLows)  - 1) : na
 
-    [bullSweep, sweptLowLevel, sweepCandleLow, sweptLowTime, bearSweep, sweptHighLevel, sweepCandleHigh, sweptHighTime, latest5mHigh, latest5mLow]
+    [bullSweep[1], sweptLowLevel[1], sweepCandleLow[1], sweptLowTime[1], bearSweep[1], sweptHighLevel[1], sweepCandleHigh[1], sweptHighTime[1], latest5mHigh[1], latest5mLow[1]]
 
 // Fetch confirmed 5m bar data immediately at the open of the next 5m period (zero repainting)
 isNew5mBar = ta.change(time(htfTf)) != 0
 [rawBullSweep, rawSweptLowLvl, rawSweepLow, rawSweptLowTime, rawBearSweep, rawSweptHighLvl, rawSweepHigh, rawSweptHighTime, active5mHigh, active5mLow] = request.security(
      syminfo.tickerid,
      htfTf,
-     f_htfSweepTracker()[1],
+     f_htfSweepTracker(),
      lookahead=barmerge.lookahead_on
  )
 
@@ -344,8 +344,8 @@ if bearWaitChoch and barstate.isconfirmed
 // ============================================================================
 // PLOTS & ALERTS
 // ============================================================================
-plot(show5mPools ? active5mHigh : na, "Active 5m Liquidity High", color=color.new(bearColor, 55), style=plot.style_stepline)
-plot(show5mPools ? active5mLow  : na, "Active 5m Liquidity Low",  color=color.new(bullColor, 55), style=plot.style_stepline)
+plot(show5mPools ? active5mHigh : float(na), "Active 5m Liquidity High", color=color.new(bearColor, 55), style=plot.style_stepline)
+plot(show5mPools ? active5mLow  : float(na), "Active 5m Liquidity Low",  color=color.new(bullColor, 55), style=plot.style_stepline)
 
 plotshape(bullChochFired, "Bullish 1m CHoCH", shape.triangleup,   location.belowbar, bullColor,  size=size.small)
 plotshape(bearChochFired, "Bearish 1m CHoCH", shape.triangledown, location.abovebar, bearColor,  size=size.small)
