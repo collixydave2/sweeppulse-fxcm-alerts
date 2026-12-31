@@ -134,7 +134,7 @@ function buildEnvConfig() {
         symbol: sym,
         htfMinutes: idx === 0 && process.env.HTF_MINUTES ? base.htfMinutes : preset.htfMinutes,
         ltfMinutes: idx === 0 && process.env.LTF_MINUTES ? base.ltfMinutes : preset.ltfMinutes,
-        targetRR: idx < 2 && process.env.TARGET_RR ? base.targetRR : preset.targetRR,
+        targetRR: process.env.TARGET_RR ? base.targetRR : preset.targetRR,
         pointValue: sym.includes('NAS') ? base.nasContractValue : base.xauContractValue,
       },
       { ...base, ...preset },
@@ -186,7 +186,7 @@ function loadStore() {
           symbol: sym,
           htfMinutes: idx === 0 ? (savedCfg.htfMinutes ?? preset.htfMinutes) : preset.htfMinutes,
           ltfMinutes: idx < 2 ? (savedCfg.ltfMinutes ?? preset.ltfMinutes) : preset.ltfMinutes,
-          targetRR: idx < 2 ? (savedCfg.targetRR ?? preset.targetRR) : preset.targetRR,
+          targetRR: savedCfg.targetRR ?? preset.targetRR,
           pointValue: sym.includes('NAS')
             ? (savedCfg.nasContractValue ?? envCfg.nasContractValue)
             : (savedCfg.xauContractValue ?? envCfg.xauContractValue),
@@ -269,7 +269,7 @@ function getRiskConfig(config = {}) {
     pointValue: config.pointValue != null ? Number(config.pointValue) : undefined,
     xauContractValue: Number(config.xauContractValue || 100),
     nasContractValue: Number(config.nasContractValue || 10),
-    targetRR: Number(config.targetRR || 5.0),
+    targetRR: Number(config.targetRR || 10.0),
   };
 }
 

@@ -282,6 +282,9 @@
             <button type="button" id="applyStructureAllBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">
               Apply 2 / 6 / 6 to All Pairs
             </button>
+            <button type="button" id="applyRrAllBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700">
+              Apply 1:10 R:R to All Pairs
+            </button>
             <button type="button" id="resetDefaultPairsBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700">
               Reset Pair Defaults
             </button>
@@ -895,7 +898,7 @@
           enabled: idx < syms.length || idx < 3,
           htfMinutes: idx === 0 ? (cfg?.htfMinutes ?? preset.htfMinutes) : preset.htfMinutes,
           ltfMinutes: idx === 0 ? (cfg?.ltfMinutes ?? preset.ltfMinutes) : preset.ltfMinutes,
-          targetRR: idx < 2 ? (cfg?.targetRR ?? preset.targetRR) : preset.targetRR,
+          targetRR: cfg?.targetRR ?? preset.targetRR,
           riskUsd: cfg?.riskUsd ?? 100,
           pointValue: sym.includes('NAS') ? (cfg?.nasContractValue ?? 10) : (cfg?.xauContractValue ?? 100),
         };
@@ -1350,6 +1353,21 @@
       fillConfigForm(updatedCfg);
       await saveConfig();
       showToast('Applied Sweep Pivot = 2, Sweep Pool Levels = 6, Intrabar Swing = 6 across all 3 pairs.', 'success');
+    });
+
+    document.getElementById('applyRrAllBtn').addEventListener('click', async () => {
+      const current = readConfigForm();
+      const updatedCfg = {
+        ...current,
+        targetRR: 10.0,
+        pairConfigs: current.pairConfigs.map((p) => ({
+          ...p,
+          targetRR: 10.0,
+        })),
+      };
+      fillConfigForm(updatedCfg);
+      await saveConfig();
+      showToast('Applied 1:10 R:R (10.0) across all 3 pairs.', 'success');
     });
 
     document.getElementById('resetDefaultPairsBtn').addEventListener('click', async () => {
