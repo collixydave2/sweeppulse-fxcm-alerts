@@ -239,18 +239,23 @@ var float netR          = 0.0
 var float prev1mClose   = na
 var float rmaAtr1m      = na
 
-bool  bullChochFired  = false
-bool  bearChochFired  = false
-bool  bullTap50Fired  = false
-bool  bearTap50Fired  = false
-float latestBullEntry = na
-float latestBullSL    = na
-float latestBullMss   = na
-float latestBearEntry = na
-float latestBearSL    = na
-float latestBearMss   = na
-float lastTapEntry    = na
-float lastTapSL       = na
+bool  bullChochFired   = false
+bool  bearChochFired   = false
+bool  bullTap50Fired   = false
+bool  bearTap50Fired   = false
+bool  bullExpiredFired = false
+bool  bearExpiredFired = false
+float latestBullEntry  = na
+float latestBullSL     = na
+float latestBullMss    = na
+float latestBearEntry  = na
+float latestBearSL     = na
+float latestBearMss    = na
+float lastTapEntry     = na
+float lastTapSL        = na
+float lastExpEntry     = na
+float lastExpSL        = na
+string lastExpReason   = ""
 
 f_fmtTf(string tf) =>
     na(str.tonumber(tf)) ? tf : (tf + "m")
@@ -319,6 +324,13 @@ if barstate.isconfirmed
                     bool expiredBeforeFill     = (bar1mIdx - tr.chochBar1m) > maxEntryWaitBars
                     if invalidatedBeforeFill or expiredBeforeFill
                         totalUnfilled += 1
+                        if tr.isLong
+                            bullExpiredFired := true
+                        else
+                            bearExpiredFired := true
+                        lastExpEntry  := tr.entryPrice
+                        lastExpSL     := tr.slPrice
+                        lastExpReason := invalidatedBeforeFill ? "SL Hit Before 50% Fill" : "Max Wait Bars Elapsed"
                         line.set_color(tr.entryLn, color.new(color.gray, 45))
                         if not na(tr.tpLn)
                             line.delete(tr.tpLn)
@@ -536,7 +548,13 @@ if bearTap50Fired
     [sDistT, sLotsT] = f_calcLots(lastTapEntry, lastTapSL)
     alert("SHORT 50% ENTRY TAPPED on " + syminfo.ticker + " @ " + str.tostring(lastTapEntry, format.mintick) + " | SL: " + str.tostring(lastTapSL, format.mintick) + " | Lots: " + str.tostring(sLotsT, "#.###"), alert.freq_once_per_bar_close)
 
-alertcondition(bullChochFired or bearChochFired or bullTap50Fired or bearTap50Fired, title="Any SweepPulse Signal", message="SweepPulse setup triggered on {{ticker}} @ {{close}}")
+if bullExpiredFired
+    alert("LONG SETUP EXPIRED on " + syminfo.ticker + " (" + lastExpReason + ") | Cancel 50% Limit @ " + str.tostring(lastExpEntry, format.mintick) + " | SL Ref: " + str.tostring(lastExpSL, format.mintick), alert.freq_once_per_bar_close)
+
+if bearExpiredFired
+    alert("SHORT SETUP EXPIRED on " + syminfo.ticker + " (" + lastExpReason + ") | Cancel 50% Limit @ " + str.tostring(lastExpEntry, format.mintick) + " | SL Ref: " + str.tostring(lastExpSL, format.mintick), alert.freq_once_per_bar_close)
+
+alertcondition(bullChochFired or bearChochFired or bullTap50Fired or bearTap50Fired or bullExpiredFired or bearExpiredFired, title="Any SweepPulse Signal", message="SweepPulse setup triggered/expired on {{ticker}} @ {{close}}")
 
 // ============================================================================
 // STATUS & HISTORIC PERFORMANCE TABLE

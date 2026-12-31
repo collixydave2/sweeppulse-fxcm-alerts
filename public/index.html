@@ -883,8 +883,14 @@
         return;
       }
       el.innerHTML = alerts.map((a, idx) => {
-        const badgeColor = a.direction === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300';
-        const lotInfo = a.suggestedLots != null ? ` • Lots: ${Number(a.suggestedLots).toFixed(2)}` : '';
+        const isExpired = a.eventType === 'SETUP_EXPIRED';
+        const badgeColor = isExpired
+          ? 'bg-slate-700 text-slate-300'
+          : (a.direction === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300');
+        const lotInfo = !isExpired && a.suggestedLots != null ? ` • Lots: ${Number(a.suggestedLots).toFixed(2)}` : '';
+        const reasonInfo = isExpired && a.expireReason
+          ? ` (${a.expireReason === 'INVALIDATED_BEFORE_FILL' ? 'SL hit before fill' : 'Timed out'})`
+          : '';
         const deliverySummary = a.delivery
           ? Object.entries(a.delivery).map(([k, v]) => `${k}: ${v}`).join(' | ')
           : '';
@@ -893,8 +899,8 @@
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs px-2 py-0.5 rounded font-semibold ${badgeColor}">${a.symbol} ${a.direction}</span>
-                <span class="font-semibold text-white">${a.eventType}</span>
-                <span class="mono text-amber-300 font-bold">50%: ${Number(a.entry50).toFixed(2)}</span>
+                <span class="font-semibold ${isExpired ? 'text-slate-300' : 'text-white'}">${a.eventType}${reasonInfo}</span>
+                <span class="mono ${isExpired ? 'text-slate-400 line-through' : 'text-amber-300 font-bold'}">50%: ${Number(a.entry50).toFixed(2)}</span>
                 <span class="mono text-emerald-300 text-xs">${lotInfo}</span>
               </div>
               <div class="text-xs text-slate-400 mt-1">MSS: ${Number(a.mssLine).toFixed(2)} • SL: ${Number(a.sweepExtreme).toFixed(2)} • ${deliverySummary}</div>

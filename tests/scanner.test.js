@@ -259,4 +259,57 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
   assert.equal(customRes.events[0].entry50, 2004.5, '50% entry between 1998 low and 2011 MSS should be 2004.5');
 }
 
+// Test 6: SETUP_EXPIRED alert emission on timeout and SL invalidation before 50% fill
+{
+  // 6a: Timeout before 50% fill (> maxEntryWaitBars)
+  const expBars1m = [...bars1m.filter((b) => b.time <= t0 + 1860)];
+  for (let t = t0 + 1920; t <= t0 + 1860 + 45 * 60; t += 60) {
+    expBars1m.push({ time: t, open: 103.5, high: 104.2, low: 102.5, close: 103.8, volume: 50 });
+  }
+  const notExpiredYet = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: expBars1m,
+    bars5m,
+    prevState: chochRes.nextState,
+    settings: { htfPivotLen: 1, ltfPivotLen: 1, maxEntryWaitBars: 45 },
+    nowSec: t0 + 1860 + 46 * 60,
+  });
+  assert.equal(notExpiredYet.events.length, 0, 'Should not expire at exactly maxEntryWaitBars');
+  assert.equal(notExpiredYet.nextState.bullWait50, true);
+
+  const expTime = t0 + 1860 + 46 * 60;
+  expBars1m.push({ time: expTime, open: 103.8, high: 104.5, low: 102.8, close: 104.0, volume: 50 });
+  const timeoutRes = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: expBars1m,
+    bars5m,
+    prevState: notExpiredYet.nextState,
+    settings: { htfPivotLen: 1, ltfPivotLen: 1, maxEntryWaitBars: 45 },
+    nowSec: expTime + 60,
+  });
+  assert.equal(timeoutRes.events.length, 1, 'Should emit SETUP_EXPIRED on timeout');
+  assert.equal(timeoutRes.events[0].eventType, 'SETUP_EXPIRED');
+  assert.equal(timeoutRes.events[0].expireReason, 'TIME_EXPIRED');
+  assert.equal(timeoutRes.events[0].direction, 'LONG');
+  assert.equal(timeoutRes.events[0].entry50, 101);
+  assert.equal(timeoutRes.nextState.bullWait50, false);
+
+  // 6b: SL hit before 50% fill -> INVALIDATED_BEFORE_FILL
+  const invRes = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: [
+      ...bars1m.filter((b) => b.time <= t0 + 1860),
+      { time: t0 + 1920, open: 104.0, high: 104.0, low: 97.5, close: 97.8, volume: 50 },
+    ],
+    bars5m,
+    prevState: chochRes.nextState,
+    settings: { htfPivotLen: 1, ltfPivotLen: 1, maxEntryWaitBars: 45 },
+    nowSec: t0 + 1980,
+  });
+  assert.equal(invRes.events.length, 1, 'Should emit SETUP_EXPIRED when SL breaks before 50% fill');
+  assert.equal(invRes.events[0].eventType, 'SETUP_EXPIRED');
+  assert.equal(invRes.events[0].expireReason, 'INVALIDATED_BEFORE_FILL');
+  assert.equal(invRes.nextState.bullWait50, false);
+}
+
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');
