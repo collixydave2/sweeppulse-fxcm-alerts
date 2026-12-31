@@ -38,7 +38,7 @@ function buildEnvConfig() {
     allowLongs: parseBool(process.env.ALLOW_LONGS, true),
     allowShorts: parseBool(process.env.ALLOW_SHORTS, true),
     singleActiveSetup: parseBool(process.env.SINGLE_ACTIVE_SETUP, true),
-    targetRR: Number(process.env.TARGET_RR || 2.0),
+    targetRR: Number(process.env.TARGET_RR || 5.0),
     twelveDataApiKey: (process.env.TWELVE_DATA_API_KEY || '').trim(),
     riskUsd: Number(process.env.RISK_USD || 100),
     xauContractValue: Number(process.env.XAU_CONTRACT_VALUE || 100),
@@ -141,6 +141,7 @@ function getRiskConfig(config = {}) {
     riskUsd: Number(config.riskUsd || 0),
     xauContractValue: Number(config.xauContractValue || 100),
     nasContractValue: Number(config.nasContractValue || 10),
+    targetRR: Number(config.targetRR || 5.0),
   };
 }
 
@@ -291,7 +292,7 @@ app.post('/api/config', (req, res) => {
     allowLongs: incoming.allowLongs !== undefined ? Boolean(incoming.allowLongs) : prev.allowLongs,
     allowShorts: incoming.allowShorts !== undefined ? Boolean(incoming.allowShorts) : prev.allowShorts,
     singleActiveSetup: incoming.singleActiveSetup !== undefined ? Boolean(incoming.singleActiveSetup) : prev.singleActiveSetup,
-    targetRR: Math.max(0.5, Math.min(10, Number(incoming.targetRR ?? prev.targetRR ?? 2.0))),
+    targetRR: Math.max(0.5, Math.min(10, Number(incoming.targetRR ?? prev.targetRR ?? 5.0))),
     twelveDataApiKey: keepIfMasked(incoming.twelveDataApiKey, prev.twelveDataApiKey),
     riskUsd: Math.max(0, Number(incoming.riskUsd ?? prev.riskUsd ?? 100)),
     xauContractValue: Math.max(0.01, Number(incoming.xauContractValue ?? prev.xauContractValue ?? 100)),

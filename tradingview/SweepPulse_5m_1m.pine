@@ -15,7 +15,7 @@ grpSetup    = "Setup & Entry Rules"
 singleActiveSetup = input.bool(true, "Single Active Setup Lock (Prevent Multiple Setups / Entries)", group=grpSetup)
 maxChochWaitBars  = input.int(30, "Max 1m Bars to Wait for CHoCH After Sweep", minval=5, maxval=120, group=grpSetup)
 maxEntryWaitBars  = input.int(45, "Max 1m Bars to Wait for 50% Retrace", minval=5, maxval=240, group=grpSetup)
-targetRR          = input.float(2.0, "Target Take-Profit (R:R Multiple)", minval=0.5, maxval=10.0, step=0.5, group=grpSetup)
+targetRR          = input.float(5.0, "Target Take-Profit (R:R Multiple)", minval=0.5, maxval=10.0, step=0.5, group=grpSetup)
 allowLongs        = input.bool(true, "Enable Long Setups", group=grpSetup)
 allowShorts       = input.bool(true, "Enable Short Setups", group=grpSetup)
 

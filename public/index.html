@@ -211,9 +211,9 @@
             <div class="text-[11px] text-slate-500">1:2 Risk-to-Reward</div>
           </div>
           <div>
-            <div class="text-xs text-slate-400">3R Target Price</div>
+            <div class="text-xs text-slate-400">5R Target Price</div>
             <div id="calcOutTp3" class="text-base font-bold text-sky-300 mono">--</div>
-            <div class="text-[11px] text-slate-500">1:3 Risk-to-Reward</div>
+            <div class="text-[11px] text-slate-500">1:5 Risk-to-Reward</div>
           </div>
         </div>
       </div>
@@ -277,7 +277,7 @@
             </label>
             <label class="block space-y-1">
               <span class="text-slate-300">Target Take-Profit (R:R Multiple)</span>
-              <input type="number" id="cfgTargetRR" value="2.0" min="0.5" max="10" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              <input type="number" id="cfgTargetRR" value="5.0" min="0.5" max="10" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
             </label>
           </div>
           <div class="flex flex-wrap gap-5 text-sm">
@@ -574,7 +574,7 @@
       if (mode === 'prices' && entry > 0 && sl > 0 && entry !== sl) {
         const dir = entry > sl ? 1 : -1;
         outTp2.textContent = (entry + dir * dist * 2).toFixed(dec);
-        outTp3.textContent = (entry + dir * dist * 3).toFixed(dec);
+        outTp3.textContent = (entry + dir * dist * 5).toFixed(dec);
       } else {
         outTp2.textContent = '--';
         outTp3.textContent = '--';
@@ -694,7 +694,7 @@
         `ALLOW_LONGS=${cfg?.allowLongs !== false}`,
         `ALLOW_SHORTS=${cfg?.allowShorts !== false}`,
         `SINGLE_ACTIVE_SETUP=${cfg?.singleActiveSetup !== false}`,
-        `TARGET_RR=${cfg?.targetRR ?? 2.0}`,
+        `TARGET_RR=${cfg?.targetRR ?? 5.0}`,
         `RISK_USD=${cfg?.riskUsd ?? 100}`,
         `XAU_CONTRACT_VALUE=${cfg?.xauContractValue ?? 100}`,
         `NAS_CONTRACT_VALUE=${cfg?.nasContractValue ?? 10}`,
@@ -724,7 +724,7 @@
       document.getElementById('cfgRiskUsd').value = cfg.riskUsd ?? 100;
       document.getElementById('cfgXauContract').value = cfg.xauContractValue ?? 100;
       document.getElementById('cfgNasContract').value = cfg.nasContractValue ?? 10;
-      document.getElementById('cfgTargetRR').value = cfg.targetRR ?? 2.0;
+      document.getElementById('cfgTargetRR').value = cfg.targetRR ?? 5.0;
       if (!localStorage.getItem(LS_CALC_KEY)) {
         calcRiskUsd.value = cfg.riskUsd ?? 100;
       }
@@ -772,7 +772,7 @@
         riskUsd: Number(document.getElementById('cfgRiskUsd').value || 0),
         xauContractValue: Number(document.getElementById('cfgXauContract').value || 100),
         nasContractValue: Number(document.getElementById('cfgNasContract').value || 10),
-        targetRR: Number(document.getElementById('cfgTargetRR').value || 2.0),
+        targetRR: Number(document.getElementById('cfgTargetRR').value || 5.0),
         allowLongs: document.getElementById('cfgLongs').checked,
         allowShorts: document.getElementById('cfgShorts').checked,
         singleActiveSetup: document.getElementById('cfgSingleSetup').checked,
