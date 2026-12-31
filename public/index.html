@@ -135,7 +135,7 @@
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-xs uppercase tracking-wider text-purple-400 font-semibold card-slot-tag">Pair 3</span>
-                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">15m / 3m (8R)</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">15m / 3m (10R)</span>
               </div>
               <h3 class="text-lg font-bold text-white card-title">FX:NAS100</h3>
             </div>
@@ -683,7 +683,7 @@
     const DEFAULT_PAIR_PRESETS_UI = [
       { id: 'pair1', enabled: true, symbol: 'XAUUSD', htfMinutes: 5,  ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
       { id: 'pair2', enabled: true, symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
-      { id: 'pair3', enabled: true, symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 8.0,  riskUsd: 100, pointValue: 10,  allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
+      { id: 'pair3', enabled: true, symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 10,  allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
     ];
 
     function renderPairRuleCards() {
@@ -1320,7 +1320,7 @@
       };
       fillConfigForm(resetCfg);
       await saveConfig();
-      showToast('Reset Pair 1 (Gold 5m/1m 10R), Pair 2 (Silver 15m/1m 10R), and Pair 3 (NAS100 15m/3m 8R) defaults.', 'success');
+      showToast('Reset Pair 1 (Gold 5m/1m 10R), Pair 2 (Silver 15m/1m 10R), and Pair 3 (NAS100 15m/3m 10R) defaults.', 'success');
     });
 
     document.getElementById('settingsForm').addEventListener('submit', async (e) => {
