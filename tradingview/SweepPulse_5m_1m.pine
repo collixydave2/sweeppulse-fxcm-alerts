@@ -57,6 +57,7 @@ type SetupDrawing
     float slPrice
     float tpPrice
     float mssPrice
+    float sweptLvl
     line  mssLn
     line  entryLn
     line  slLn
@@ -247,14 +248,23 @@ bool  bullExpiredFired = false
 bool  bearExpiredFired = false
 float latestBullEntry  = na
 float latestBullSL     = na
+float latestBullTp     = na
 float latestBullMss    = na
+float latestBullSwept  = na
 float latestBearEntry  = na
 float latestBearSL     = na
+float latestBearTp     = na
 float latestBearMss    = na
+float latestBearSwept  = na
 float lastTapEntry     = na
 float lastTapSL        = na
+float lastTapTp        = na
+float lastTapMss       = na
+float lastTapSwept     = na
 float lastExpEntry     = na
 float lastExpSL        = na
+float lastExpMss       = na
+float lastExpSwept     = na
 string lastExpReason   = ""
 
 f_fmtTf(string tf) =>
@@ -263,6 +273,19 @@ f_fmtTf(string tf) =>
 string htfLabel   = f_fmtTf(htfTf)
 string ltfLabel   = f_fmtTf(ltfTf)
 string chartLabel = f_fmtTf(timeframe.period)
+
+f_assetTag() =>
+    string tk = str.upper(syminfo.ticker)
+    str.contains(tk, "XAU") ? "GOLD" : (str.contains(tk, "XAG") ? "SILVER" : (str.contains(tk, "NAS") or str.contains(tk, "US100") ? "NAS100" : tk))
+
+f_buildAlertMsg(string header, bool isExpiredMsg, string statusTxt, float entP, float slP, float tpP, float sweptP, float mssP) =>
+    [dA, lotsA] = f_calcLots(entP, slP)
+    float actualRisk = lotsA * dA * usdPerPoint
+    string div = "━━━━━━━━━━━━━━━━━━"
+    string tradeBlk = isExpiredMsg ? ("CANCELLED SETUP\n• Cancelled Limit: " + str.tostring(entP, format.mintick) + "\n• Stop Loss Ref: " + str.tostring(slP, format.mintick) + "\n• Status: " + statusTxt) : ("TRADE DETAILS\n• Entry: " + str.tostring(entP, format.mintick) + "\n• Stop Loss: " + str.tostring(slP, format.mintick) + "\n• Take Profit: " + str.tostring(tpP, format.mintick))
+    string structBlk = "MARKET STRUCTURE\n• " + str.upper(htfLabel) + " Liquidity Sweep: " + str.tostring(sweptP, format.mintick) + "\n• " + str.upper(ltfLabel) + " MSS / CHoCH: " + str.tostring(mssP, format.mintick)
+    string riskBlk = isExpiredMsg ? "" : ("\n\nRISK MANAGEMENT\n• Risk-to-Reward: 1:" + str.tostring(targetRR, "#.#") + "\n• Lot Size: " + str.tostring(lotsA, "#.##") + "\n• Risk Amount: $" + str.tostring(actualRisk, "#.##"))
+    header + "\n\n" + div + "\n\n" + tradeBlk + "\n\n" + structBlk + riskBlk + "\n\n" + div
 
 if barstate.isconfirmed
     int tfStepMs = math.max(ltfSec * 1000, chartSec * 1000)
@@ -330,6 +353,8 @@ if barstate.isconfirmed
                             bearExpiredFired := true
                         lastExpEntry  := tr.entryPrice
                         lastExpSL     := tr.slPrice
+                        lastExpMss    := tr.mssPrice
+                        lastExpSwept  := tr.sweptLvl
                         lastExpReason := invalidatedBeforeFill ? "SL Hit Before 50% Fill" : "Max Wait Bars Elapsed"
                         line.set_color(tr.entryLn, color.new(color.gray, 45))
                         if not na(tr.tpLn)
@@ -353,6 +378,9 @@ if barstate.isconfirmed
                                 bearTap50Fired := true
                             lastTapEntry := tr.entryPrice
                             lastTapSL    := tr.slPrice
+                            lastTapTp    := tr.tpPrice
+                            lastTapMss   := tr.mssPrice
+                            lastTapSwept := tr.sweptLvl
                             [fDist, fLots] = f_calcLots(tr.entryPrice, tr.slPrice)
                             label.new(x=drawTime, y=tr.entryPrice, text="50%", tooltip=(tr.isLong ? "LONG" : "SHORT") + " 50% Filled @ " + str.tostring(tr.entryPrice, format.mintick) + " | Lots: " + str.tostring(fLots, "#.##"), xloc=xloc.bar_time, style=tr.isLong ? label.style_label_up : label.style_label_down, color=entryColor, textcolor=color.black, size=size.tiny)
 
@@ -459,7 +487,9 @@ if barstate.isconfirmed
 
                     latestBullEntry := e50
                     latestBullSL    := sl
+                    latestBullTp    := tp
                     latestBullMss   := bullMssLine
+                    latestBullSwept := bullSweptLvl
 
                     int mssX2  = bullSweepTime == drawTime ? drawTime + tfStepMs : drawTime
                     int mssMid = int(math.round((bullSweepTime + mssX2) / 2.0))
@@ -478,7 +508,7 @@ if barstate.isconfirmed
                     slLbl  = label.new(x=xEnd, y=sl,  text="SL", tooltip="Stop Loss @ " + str.tostring(sl, format.mintick), xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.black, 100), textcolor=bearColor, size=size.tiny)
                     tpLbl  = showTpBoxes ? label.new(x=xEnd, y=tp, text="TP " + str.tostring(targetRR, "#.#") + "R", tooltip="Take Profit @ " + str.tostring(tp, format.mintick), xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.black, 100), textcolor=bullColor, size=size.tiny) : label(na)
 
-                    array.push(activeTrades, SetupDrawing.new(true, 1, false, bar1mIdx, int(na), e50, sl, tp, bullMssLine, mssL, entL, slL, tpL, rBox, rwBox, entLbl, slLbl, tpLbl))
+                    array.push(activeTrades, SetupDrawing.new(true, 1, false, bar1mIdx, int(na), e50, sl, tp, bullMssLine, bullSweptLvl, mssL, entL, slL, tpL, rBox, rwBox, entLbl, slLbl, tpLbl))
 
         if bearWaitChoch and (not singleActiveSetup or array.size(activeTrades) == 0)
             if h1 > bearSweepHigh or (bar1mIdx - bearSweep1mIdx > maxChochWaitBars)
@@ -500,7 +530,9 @@ if barstate.isconfirmed
 
                     latestBearEntry := e50
                     latestBearSL    := sl
+                    latestBearTp    := tp
                     latestBearMss   := bearMssLine
+                    latestBearSwept := bearSweptLvl
 
                     int mssX2  = bearSweepTime == drawTime ? drawTime + tfStepMs : drawTime
                     int mssMid = int(math.round((bearSweepTime + mssX2) / 2.0))
@@ -519,7 +551,7 @@ if barstate.isconfirmed
                     slLbl  = label.new(x=xEnd, y=sl,  text="SL", tooltip="Stop Loss @ " + str.tostring(sl, format.mintick), xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.black, 100), textcolor=bearColor, size=size.tiny)
                     tpLbl  = showTpBoxes ? label.new(x=xEnd, y=tp, text="TP " + str.tostring(targetRR, "#.#") + "R", tooltip="Take Profit @ " + str.tostring(tp, format.mintick), xloc=xloc.bar_time, style=label.style_label_left, color=color.new(color.black, 100), textcolor=bullColor, size=size.tiny) : label(na)
 
-                    array.push(activeTrades, SetupDrawing.new(false, 1, false, bar1mIdx, int(na), e50, sl, tp, bearMssLine, mssL, entL, slL, tpL, rBox, rwBox, entLbl, slLbl, tpLbl))
+                    array.push(activeTrades, SetupDrawing.new(false, 1, false, bar1mIdx, int(na), e50, sl, tp, bearMssLine, bearSweptLvl, mssL, entL, slL, tpL, rBox, rwBox, entLbl, slLbl, tpLbl))
 
 // ============================================================================
 // PLOTS & ALERTS
@@ -532,27 +564,25 @@ plotshape(bearChochFired, "Bearish 1m CHoCH", shape.triangledown, location.above
 plotshape(bullTap50Fired, "Long 50% Tapped",  shape.diamond,      location.belowbar, entryColor, size=size.small)
 plotshape(bearTap50Fired, "Short 50% Tapped", shape.diamond,      location.abovebar, entryColor, size=size.small)
 
+string tvAssetTag = f_assetTag()
+
 if bullChochFired
-    [bDistA, bLotsA] = f_calcLots(latestBullEntry, latestBullSL)
-    alert("BULLISH SETUP CONFIRMED on " + syminfo.ticker + " | 1m CHoCH above " + str.tostring(latestBullMss, format.mintick) + " | 50% Limit Entry: " + str.tostring(latestBullEntry, format.mintick) + " | Sweep Low SL: " + str.tostring(latestBullSL, format.mintick) + " | Suggested Lots: " + str.tostring(bLotsA, "#.###"), alert.freq_once_per_bar_close)
+    alert(f_buildAlertMsg("⚡ " + tvAssetTag + " BUY SETUP | " + syminfo.ticker, false, "", latestBullEntry, latestBullSL, latestBullTp, latestBullSwept, latestBullMss), alert.freq_once_per_bar_close)
 
 if bearChochFired
-    [sDistA, sLotsA] = f_calcLots(latestBearEntry, latestBearSL)
-    alert("BEARISH SETUP CONFIRMED on " + syminfo.ticker + " | 1m CHoCH below " + str.tostring(latestBearMss, format.mintick) + " | 50% Limit Entry: " + str.tostring(latestBearEntry, format.mintick) + " | Sweep High SL: " + str.tostring(latestBearSL, format.mintick) + " | Suggested Lots: " + str.tostring(sLotsA, "#.###"), alert.freq_once_per_bar_close)
+    alert(f_buildAlertMsg("🔻 " + tvAssetTag + " SELL SETUP | " + syminfo.ticker, false, "", latestBearEntry, latestBearSL, latestBearTp, latestBearSwept, latestBearMss), alert.freq_once_per_bar_close)
 
 if bullTap50Fired
-    [bDistT, bLotsT] = f_calcLots(lastTapEntry, lastTapSL)
-    alert("LONG 50% ENTRY TAPPED on " + syminfo.ticker + " @ " + str.tostring(lastTapEntry, format.mintick) + " | SL: " + str.tostring(lastTapSL, format.mintick) + " | Lots: " + str.tostring(bLotsT, "#.###"), alert.freq_once_per_bar_close)
+    alert(f_buildAlertMsg("⚡ " + tvAssetTag + " BUY ALERT | " + syminfo.ticker, false, "", lastTapEntry, lastTapSL, lastTapTp, lastTapSwept, lastTapMss), alert.freq_once_per_bar_close)
 
 if bearTap50Fired
-    [sDistT, sLotsT] = f_calcLots(lastTapEntry, lastTapSL)
-    alert("SHORT 50% ENTRY TAPPED on " + syminfo.ticker + " @ " + str.tostring(lastTapEntry, format.mintick) + " | SL: " + str.tostring(lastTapSL, format.mintick) + " | Lots: " + str.tostring(sLotsT, "#.###"), alert.freq_once_per_bar_close)
+    alert(f_buildAlertMsg("🔻 " + tvAssetTag + " SELL ALERT | " + syminfo.ticker, false, "", lastTapEntry, lastTapSL, lastTapTp, lastTapSwept, lastTapMss), alert.freq_once_per_bar_close)
 
 if bullExpiredFired
-    alert("LONG SETUP EXPIRED on " + syminfo.ticker + " (" + lastExpReason + ") | Cancel 50% Limit @ " + str.tostring(lastExpEntry, format.mintick) + " | SL Ref: " + str.tostring(lastExpSL, format.mintick), alert.freq_once_per_bar_close)
+    alert(f_buildAlertMsg("⏰ " + tvAssetTag + " BUY EXPIRED | " + syminfo.ticker, true, lastExpReason, lastExpEntry, lastExpSL, na, lastExpSwept, lastExpMss), alert.freq_once_per_bar_close)
 
 if bearExpiredFired
-    alert("SHORT SETUP EXPIRED on " + syminfo.ticker + " (" + lastExpReason + ") | Cancel 50% Limit @ " + str.tostring(lastExpEntry, format.mintick) + " | SL Ref: " + str.tostring(lastExpSL, format.mintick), alert.freq_once_per_bar_close)
+    alert(f_buildAlertMsg("⏰ " + tvAssetTag + " SELL EXPIRED | " + syminfo.ticker, true, lastExpReason, lastExpEntry, lastExpSL, na, lastExpSwept, lastExpMss), alert.freq_once_per_bar_close)
 
 alertcondition(bullChochFired or bearChochFired or bullTap50Fired or bearTap50Fired or bullExpiredFired or bearExpiredFired, title="Any SweepPulse Signal", message="SweepPulse setup triggered/expired on {{ticker}} @ {{close}}")
 

@@ -557,7 +557,7 @@ app.post('/api/test-alert', async (req, res) => {
     const riskConfig = getRiskConfig({
       riskUsd: req.body?.riskUsd ?? matchedPair?.riskUsd ?? store.config.riskUsd ?? 100,
       pointValue: req.body?.pointValue ?? matchedPair?.pointValue ?? inst.defaultPointValue,
-      targetRR: matchedPair?.targetRR ?? store.config.targetRR ?? 5.0,
+      targetRR: matchedPair?.targetRR ?? store.config.targetRR ?? 10.0,
     });
 
     const sample = inst.key.includes('XAU')

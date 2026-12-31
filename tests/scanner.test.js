@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { evaluateSetup } from '../lib/scanner.js';
 import { calculateLotSize } from '../lib/lotCalculator.js';
 import { resolveInstrument } from '../lib/marketData.js';
+import { buildAlertContent } from '../lib/notifier.js';
 
 function makeBars(startSec, stepSec, prices) {
   return prices.map(([open, high, low, close], i) => ({
@@ -341,6 +342,41 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
   assert.equal(metaRes.events[0].htfMinutes, 5);
   assert.equal(metaRes.events[0].ltfMinutes, 1);
   assert.equal(metaRes.events[0].targetRR, 10);
+}
+
+// Test 8: Professional organized alert formatting (TRADE DETAILS, MARKET STRUCTURE, RISK MANAGEMENT)
+{
+  const formatted = buildAlertContent(
+    {
+      symbol: 'XAUUSD',
+      tvSymbol: 'FX:XAUUSD',
+      direction: 'LONG',
+      eventType: 'ENTRY_50_TAPPED',
+      htfMinutes: 5,
+      ltfMinutes: 1,
+      targetRR: 10,
+      entry50: 3558.50,
+      sweepExtreme: 3555.00,
+      sweptLevel: 3556.20,
+      mssLine: 3562.00,
+      currentPrice: 3558.45,
+    },
+    { riskUsd: 10, pointValue: 100, targetRR: 10 }
+  );
+  assert.equal(formatted.headline, '⚡ GOLD BUY ALERT | XAUUSD');
+  assert.ok(formatted.textBody.includes('TRADE DETAILS'));
+  assert.ok(formatted.textBody.includes('• Entry: 3558.50'));
+  assert.ok(formatted.textBody.includes('• Stop Loss: 3555.00'));
+  assert.ok(formatted.textBody.includes('• Take Profit: 3593.50'));
+  assert.ok(formatted.textBody.includes('MARKET STRUCTURE'));
+  assert.ok(formatted.textBody.includes('• 5M Liquidity Sweep: 3556.20'));
+  assert.ok(formatted.textBody.includes('• 1M MSS / CHoCH: 3562.00'));
+  assert.ok(formatted.textBody.includes('RISK MANAGEMENT'));
+  assert.ok(formatted.textBody.includes('• Risk-to-Reward: 1:10'));
+  assert.ok(formatted.textBody.includes('• Lot Size: 0.02'));
+  assert.ok(formatted.textBody.includes('• Risk Amount: $7'));
+  assert.ok(formatted.telegramHtmlBody.includes('<a href="https://www.tradingview.com/chart/?symbol=FX%3AXAUUSD&amp;interval=1">OPEN LIVE CHART</a>'));
+  assert.ok(formatted.discordDescription.includes('**[OPEN LIVE CHART](https://www.tradingview.com/chart/?symbol=FX%3AXAUUSD&interval=1)**'));
 }
 
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');
