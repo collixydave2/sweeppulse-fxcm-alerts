@@ -24,7 +24,7 @@ const bars5m = makeBars(t0, 300, [
   [102, 105, 101, 104], // t0+600: confirms pivot low 100
   [104, 107, 103, 106],
   [106, 106, 101, 102],
-  [102, 103, 98, 101.5], // t0+1500 (closes at t0+1800): SWEEP low=98, close=101.5 > 100!
+  [101, 103, 98, 101.5], // t0+1500 (closes at t0+1800): SWEEP low=98, close=101.5 >= open 101!
   [101.5, 104, 101, 103], // live bar (open at t0+1800)
 ]);
 
@@ -94,7 +94,7 @@ const bars5mWithSecondSweep = makeBars(t0, 300, [
   [102, 105, 101, 104],
   [104, 107, 103, 106],
   [106, 106, 101, 102],
-  [102, 103, 98, 101.5], // sweep 1 -> Entry @ 101, SL @ 98, 5R TP @ 116
+  [101, 103, 98, 101.5], // sweep 1 -> Entry @ 101, SL @ 98, 5R TP @ 116
   [101.5, 106, 101, 105],
   [105, 105.5, 101.2, 104], // 5m pivot high/low chops above SL 98 and below TP 116
   [104, 104.5, 101.1, 103],
@@ -116,6 +116,34 @@ const lockedRes = evaluateSetup({
 assert.equal(lockedRes.events.length, 0, 'Should block overlapping second setups/entries while Trade 1 is open');
 assert.equal(lockedRes.nextState.inTrade, true, 'Trade 1 should remain active between SL 98 and 5R TP 116');
 
+// Step 3c: Verify Auto Break-Even triggers after +1.5R (101 + 4.5 = 105.5) and closes at 101 BE instead of 98 SL
+const bars1mBeCheck = [
+  ...bars1mWithSecondSweep,
+  { time: t0 + 3120, open: 104.2, high: 106.0, low: 104.0, close: 105.6, volume: 50 }, // hits +1.5R -> moves SL to 101
+];
+const beArmedRes = evaluateSetup({
+  symbol: 'XAUUSD',
+  bars1m: bars1mBeCheck,
+  bars5m: bars5mWithSecondSweep,
+  prevState: lockedRes.nextState,
+  settings: { htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, beTriggerR: 1.5 },
+  nowSec: t0 + 3180,
+});
+assert.equal(beArmedRes.nextState.tradeBeMoved, true, 'Should move SL to Break-Even after +1.5R');
+
+const beClosedRes = evaluateSetup({
+  symbol: 'XAUUSD',
+  bars1m: [
+    ...bars1mBeCheck,
+    { time: t0 + 3180, open: 105.6, high: 105.7, low: 100.9, close: 101.2, volume: 50 }, // taps 101 BE (never near 98)
+  ],
+  bars5m: bars5mWithSecondSweep,
+  prevState: beArmedRes.nextState,
+  settings: { htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, beTriggerR: 1.5 },
+  nowSec: t0 + 3240,
+});
+assert.equal(beClosedRes.nextState.inTrade, false, 'Trade 1 should close at Break-Even once price returns to entry');
+
 // Step 4: Lot size calculator tests
 const goldCalc = calculateLotSize({ riskUsd: 100, slDistance: 3.5, usdPerPointPerLot: 100 });
 assert.equal(goldCalc.lots, 0.28, 'Gold $100 risk with $3.50 SL at $100/pt should floor to 0.28 lots');
@@ -123,5 +151,25 @@ assert.equal(goldCalc.actualRiskUsd, 98, 'Actual risk at 0.28 lots should be $98
 
 const nasCalc = calculateLotSize({ riskUsd: 150, slDistance: 25, usdPerPointPerLot: 1 });
 assert.equal(nasCalc.lots, 6, 'NAS100 $150 risk with 25pt SL at $1/pt should be 6.00 lots');
+
+// Step 5: Weak bearish 5m sweep candle (close < open) should be ignored when requireSweepCandleClose=true
+const weakBars5m = makeBars(t0, 300, [
+  [105, 106, 102, 103],
+  [103, 104, 100, 102],
+  [102, 105, 101, 104],
+  [104, 107, 103, 106],
+  [106, 106, 101, 102],
+  [103, 103.5, 98, 101.5], // red/weak close (101.5 < open 103) -> filtered out!
+  [101.5, 104, 101, 103],
+]);
+const weakRes = evaluateSetup({
+  symbol: 'XAUUSD',
+  bars1m: bars1m.filter((b) => b.time <= t0 + 1800),
+  bars5m: weakBars5m.slice(0, 6),
+  prevState: null,
+  settings: { htfPivotLen: 1, ltfPivotLen: 1 },
+  nowSec: t0 + 1860,
+});
+assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle should not arm bullish CHoCH wait');
 
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');

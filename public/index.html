@@ -280,6 +280,16 @@
               <input type="number" id="cfgTargetRR" value="5.0" min="0.5" max="10" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
             </label>
           </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <label class="block space-y-1">
+              <span class="text-slate-300">Min SL Size (x 1m ATR, 0 = Off)</span>
+              <input type="number" id="cfgMinSlAtr" value="1.0" min="0" max="5" step="0.1" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-slate-300">Auto Break-Even Trigger (+R, 0 = Off)</span>
+              <input type="number" id="cfgBeTriggerR" value="1.5" min="0" max="5" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+            </label>
+          </div>
           <div class="flex flex-wrap gap-5 text-sm">
             <label class="inline-flex items-center gap-2 cursor-pointer">
               <input type="checkbox" id="symXau" checked class="rounded" /> Gold (FX:XAUUSD)
@@ -295,6 +305,9 @@
             </label>
             <label class="inline-flex items-center gap-2 cursor-pointer text-amber-300">
               <input type="checkbox" id="cfgSingleSetup" checked class="rounded" /> Lock 1 Active Setup at a Time
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-emerald-300">
+              <input type="checkbox" id="cfgSweepReversal" checked class="rounded" /> 5m Sweep Rejection Close Only
             </label>
           </div>
         </div>
@@ -694,6 +707,9 @@
         `ALLOW_LONGS=${cfg?.allowLongs !== false}`,
         `ALLOW_SHORTS=${cfg?.allowShorts !== false}`,
         `SINGLE_ACTIVE_SETUP=${cfg?.singleActiveSetup !== false}`,
+        `REQUIRE_SWEEP_CANDLE_CLOSE=${cfg?.requireSweepCandleClose !== false}`,
+        `MIN_SL_ATR_MULT=${cfg?.minSlAtrMult ?? 1.0}`,
+        `BE_TRIGGER_R=${cfg?.beTriggerR ?? 1.5}`,
         `TARGET_RR=${cfg?.targetRR ?? 5.0}`,
         `RISK_USD=${cfg?.riskUsd ?? 100}`,
         `XAU_CONTRACT_VALUE=${cfg?.xauContractValue ?? 100}`,
@@ -725,6 +741,8 @@
       document.getElementById('cfgXauContract').value = cfg.xauContractValue ?? 100;
       document.getElementById('cfgNasContract').value = cfg.nasContractValue ?? 10;
       document.getElementById('cfgTargetRR').value = cfg.targetRR ?? 5.0;
+      document.getElementById('cfgMinSlAtr').value = cfg.minSlAtrMult ?? 1.0;
+      document.getElementById('cfgBeTriggerR').value = cfg.beTriggerR ?? 1.5;
       if (!localStorage.getItem(LS_CALC_KEY)) {
         calcRiskUsd.value = cfg.riskUsd ?? 100;
       }
@@ -735,6 +753,7 @@
       document.getElementById('cfgLongs').checked = cfg.allowLongs !== false;
       document.getElementById('cfgShorts').checked = cfg.allowShorts !== false;
       document.getElementById('cfgSingleSetup').checked = cfg.singleActiveSetup !== false;
+      document.getElementById('cfgSweepReversal').checked = cfg.requireSweepCandleClose !== false;
 
       const ch = cfg.channels || {};
       document.getElementById('tgEnabled').checked = Boolean(ch.telegramEnabled);
@@ -773,9 +792,12 @@
         xauContractValue: Number(document.getElementById('cfgXauContract').value || 100),
         nasContractValue: Number(document.getElementById('cfgNasContract').value || 10),
         targetRR: Number(document.getElementById('cfgTargetRR').value || 5.0),
+        minSlAtrMult: Number(document.getElementById('cfgMinSlAtr').value ?? 1.0),
+        beTriggerR: Number(document.getElementById('cfgBeTriggerR').value ?? 1.5),
         allowLongs: document.getElementById('cfgLongs').checked,
         allowShorts: document.getElementById('cfgShorts').checked,
         singleActiveSetup: document.getElementById('cfgSingleSetup').checked,
+        requireSweepCandleClose: document.getElementById('cfgSweepReversal').checked,
         channels: {
           telegramEnabled: document.getElementById('tgEnabled').checked,
           telegramBotToken: document.getElementById('tgToken').value.trim(),
