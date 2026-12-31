@@ -279,6 +279,9 @@
             <p class="text-xs text-slate-400">Configure Pair 1 (Gold 5m/1m), Pair 2 (Silver 15m/1m), and Pair 3 (NAS100 15m/3m) independently with their own FXCM symbol, timeframes, R:R, lot spec, and quality filters.</p>
           </div>
           <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="applyStructureAllBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">
+              Apply 2 / 6 / 6 to All Pairs
+            </button>
             <button type="button" id="resetDefaultPairsBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700">
               Reset Pair Defaults
             </button>
@@ -1311,6 +1314,22 @@
       showInlineStatus(msg, 'success');
       return true;
     }
+
+    document.getElementById('applyStructureAllBtn').addEventListener('click', async () => {
+      const current = readConfigForm();
+      const updatedCfg = {
+        ...current,
+        pairConfigs: current.pairConfigs.map((p) => ({
+          ...p,
+          htfPivotLen: 2,
+          htfPoolSize: 6,
+          ltfPivotLen: 6,
+        })),
+      };
+      fillConfigForm(updatedCfg);
+      await saveConfig();
+      showToast('Applied Sweep Pivot = 2, Sweep Pool Levels = 6, Intrabar Swing = 6 across all 3 pairs.', 'success');
+    });
 
     document.getElementById('resetDefaultPairsBtn').addEventListener('click', async () => {
       const current = readConfigForm();

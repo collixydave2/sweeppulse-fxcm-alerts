@@ -22,9 +22,9 @@ function parseBool(val, fallback) {
 }
 
 const DEFAULT_PAIR_PRESETS = [
-  { id: 'pair1', symbol: 'XAUUSD', htfMinutes: 5, ltfMinutes: 1, targetRR: 10.0, pointValue: 100 },
-  { id: 'pair2', symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, targetRR: 10.0, pointValue: 100 },
-  { id: 'pair3', symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, targetRR: 10.0, pointValue: 10 },
+  { id: 'pair1', symbol: 'XAUUSD', htfMinutes: 5, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 100 },
+  { id: 'pair2', symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 100 },
+  { id: 'pair3', symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 10 },
 ];
 
 function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
