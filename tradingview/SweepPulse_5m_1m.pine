@@ -6,18 +6,18 @@ indicator("SweepPulse: 5m Liquidity Sweep -> 1m CHoCH -> 50% Entry (1m & 5m Non-
 // ============================================================================
 grpSwings   = "Swing & Structure Settings"
 htfTf       = input.timeframe("5", "Liquidity Sweep Timeframe", group=grpSwings)
-ltfTf       = "1"
-htfPivotLen = input.int(2, "5m Pivot Lookback (Bars Left/Right)", minval=1, maxval=15, group=grpSwings)
-htfPoolSize = input.int(6, "5m Untapped Liquidity Levels to Track", minval=1, maxval=15, group=grpSwings)
-ltfPivotLen = input.int(6, "1m Swing Lookback (Bars Left/Right)", minval=1, maxval=10, group=grpSwings)
+ltfTf       = input.timeframe("1", "Intrabar Confirmation Timeframe (Min 1m)", group=grpSwings, tooltip="Minimum intrabar timeframe used for CHoCH & 50% entry evaluation (default 1m; change to 2m, 3m, 5m, etc. as needed). Works on any chart timeframe >= this value.")
+htfPivotLen = input.int(2, "Sweep TF Pivot Lookback (Bars Left/Right)", minval=1, maxval=15, group=grpSwings)
+htfPoolSize = input.int(6, "Sweep TF Untapped Liquidity Levels to Track", minval=1, maxval=15, group=grpSwings)
+ltfPivotLen = input.int(6, "Intrabar Swing Lookback (Bars Left/Right)", minval=1, maxval=10, group=grpSwings)
 
 grpSetup    = "Setup & Entry Rules"
 singleActiveSetup       = input.bool(true, "Single Active Setup Lock (Prevent Multiple Setups / Entries)", group=grpSetup)
-requireSweepCandleClose = input.bool(true, "5m Sweep Must Close as Rejection Candle", group=grpSetup, tooltip="Bullish 5m sweep candle must close green (>= open); bearish must close red (<= open). Eliminates weak fakeouts.")
-minSlAtrMult            = input.float(1.0, "Min SL Size (x 1m ATR, 0 = Off)", minval=0.0, maxval=5.0, step=0.1, group=grpSetup, tooltip="Skips razor-thin micro-CHoCH setups smaller than 1.0x normal 1m ATR so normal volatility doesn't wick you out.")
+requireSweepCandleClose = input.bool(true, "Sweep Must Close as Rejection Candle", group=grpSetup, tooltip="Bullish sweep candle must close green (>= open); bearish must close red (<= open). Eliminates weak fakeouts.")
+minSlAtrMult            = input.float(1.0, "Min SL Size (x Intrabar ATR, 0 = Off)", minval=0.0, maxval=5.0, step=0.1, group=grpSetup, tooltip="Skips razor-thin micro-CHoCH setups smaller than 1.0x normal intrabar ATR so normal volatility doesn't wick you out.")
 beTriggerR              = input.float(1.5, "Move SL to Break-Even at (+R, 0 = Off)", minval=0.0, maxval=5.0, step=0.5, group=grpSetup, tooltip="Moves SL to Entry (0R) once price reaches +1.5R in profit so winners don't turn into -1R losses.")
-maxChochWaitBars        = input.int(30, "Max 1m Bars to Wait for CHoCH After Sweep", minval=5, maxval=120, group=grpSetup)
-maxEntryWaitBars        = input.int(45, "Max 1m Bars to Wait for 50% Retrace", minval=5, maxval=240, group=grpSetup)
+maxChochWaitBars        = input.int(30, "Max Intrabar Bars to Wait for CHoCH After Sweep", minval=5, maxval=120, group=grpSetup)
+maxEntryWaitBars        = input.int(45, "Max Intrabar Bars to Wait for 50% Retrace", minval=5, maxval=240, group=grpSetup)
 targetRR                = input.float(5.0, "Target Take-Profit (R:R Multiple)", minval=0.5, maxval=50.0, step=0.5, group=grpSetup)
 allowLongs              = input.bool(true, "Enable Long Setups", group=grpSetup)
 allowShorts             = input.bool(true, "Enable Short Setups", group=grpSetup)
@@ -252,8 +252,15 @@ float latestBearMss   = na
 float lastTapEntry    = na
 float lastTapSL       = na
 
+f_fmtTf(string tf) =>
+    na(str.tonumber(tf)) ? tf : (tf + "m")
+
+string htfLabel   = f_fmtTf(htfTf)
+string ltfLabel   = f_fmtTf(ltfTf)
+string chartLabel = f_fmtTf(timeframe.period)
+
 if barstate.isconfirmed
-    int tfStepMs = math.max(60000, chartSec * 1000)
+    int tfStepMs = math.max(ltfSec * 1000, chartSec * 1000)
     int nSub     = isAboveLtf ? array.size(ltfC) : 1
     int effSub   = nSub > 0 ? nSub : 1
 
@@ -398,7 +405,7 @@ if barstate.isconfirmed
                     line.new(x1=rawSweptLowTime, y1=rawSweptLowLvl, x2=drawTime, y2=rawSweptLowLvl, xloc=xloc.bar_time, color=color.new(sweepColor, 20), style=line.style_dotted, width=1)
                 int swMid = not na(rawSweptLowTime) ? int(math.round((rawSweptLowTime + drawTime) / 2.0)) : drawTime
                 float swY = not na(rawSweptLowTime) ? rawSweptLowLvl : rawSweepLow
-                label.new(x=swMid, y=swY, text="5m SSL", tooltip="5m Sell-Side Liquidity Sweep @ " + str.tostring(rawSweptLowLvl, format.mintick) + " | Wick Low: " + str.tostring(rawSweepLow, format.mintick), xloc=xloc.bar_time, style=label.style_label_up, color=color.new(color.black, 100), textcolor=sweepColor, size=size.small)
+                label.new(x=swMid, y=swY, text=htfLabel + " SSL", tooltip=htfLabel + " Sell-Side Liquidity Sweep @ " + str.tostring(rawSweptLowLvl, format.mintick) + " | Wick Low: " + str.tostring(rawSweepLow, format.mintick), xloc=xloc.bar_time, style=label.style_label_up, color=color.new(color.black, 100), textcolor=sweepColor, size=size.small)
 
             if canArmBear and (not singleActiveSetup or not bullWaitChoch)
                 bearWaitChoch  := true
@@ -412,7 +419,7 @@ if barstate.isconfirmed
                     line.new(x1=rawSweptHighTime, y1=rawSweptHighLvl, x2=drawTime, y2=rawSweptHighLvl, xloc=xloc.bar_time, color=color.new(sweepColor, 20), style=line.style_dotted, width=1)
                 int swMid = not na(rawSweptHighTime) ? int(math.round((rawSweptHighTime + drawTime) / 2.0)) : drawTime
                 float swY = not na(rawSweptHighTime) ? rawSweptHighLvl : rawSweepHigh
-                label.new(x=swMid, y=swY, text="5m BSL", tooltip="5m Buy-Side Liquidity Sweep @ " + str.tostring(rawSweptHighLvl, format.mintick) + " | Wick High: " + str.tostring(rawSweepHigh, format.mintick), xloc=xloc.bar_time, style=label.style_label_down, color=color.new(color.black, 100), textcolor=sweepColor, size=size.small)
+                label.new(x=swMid, y=swY, text=htfLabel + " BSL", tooltip=htfLabel + " Buy-Side Liquidity Sweep @ " + str.tostring(rawSweptHighLvl, format.mintick) + " | Wick High: " + str.tostring(rawSweepHigh, format.mintick), xloc=xloc.bar_time, style=label.style_label_down, color=color.new(color.black, 100), textcolor=sweepColor, size=size.small)
 
         // 4. Check 1m CHoCH confirmation (1m body close beyond MSS line + min ATR SL quality check)
         bool lockedByActive = singleActiveSetup and array.size(activeTrades) > 0
@@ -538,7 +545,7 @@ if showTable and barstate.islast
     var table tbl = table.new(position.top_right, 2, 10, bgcolor=color.new(#0f172a, 8), frame_color=color.new(#475569, 0), frame_width=2, border_color=color.new(#334155, 0), border_width=1)
     string hdrSize  = tableSizeOpt == "Extra Large" ? size.huge  : (tableSizeOpt == "Big & Bold" ? size.large  : size.small)
     string bodySize = tableSizeOpt == "Extra Large" ? size.large : (tableSizeOpt == "Big & Bold" ? size.normal : size.small)
-    string tfTag    = chartSec > htfSec ? "Use 1m or 5m chart!" : (isAboveLtf ? timeframe.period + "m (1m Intrabar)" : timeframe.period + "m Native")
+    string tfTag    = chartSec > htfSec ? ("Use <= " + htfLabel + " chart!") : (chartSec < ltfSec ? ("Use >= " + ltfLabel + " chart!") : (isAboveLtf ? (chartLabel + " (" + ltfLabel + " Intrabar)") : (chartLabel + " Native")))
     table.cell(tbl, 0, 0, "SweepPulse", text_color=color.white, text_size=hdrSize, text_formatting=text.format_bold, bgcolor=color.new(#1e293b, 0))
     table.cell(tbl, 1, 0, syminfo.ticker + " • " + tfTag, text_color=entryColor, text_size=bodySize, text_formatting=text.format_bold, bgcolor=color.new(#1e293b, 0))
 
@@ -570,8 +577,8 @@ if showTable and barstate.islast
 
     [blDist, blLots] = f_calcLots(nz(pendingBullE), nz(pendingBullSL))
     [brDist, brLots] = f_calcLots(nz(pendingBearE), nz(pendingBearSL))
-    string longStatus  = openBullTrade ? "LONG OPEN @ " + str.tostring(pendingBullE, format.mintick) : (not na(pendingBullE) ? "50% @ " + str.tostring(pendingBullE, format.mintick) + " (" + str.tostring(blLots, "#.##") + " lots)" : (bullWaitChoch ? "5m Swept -> Wait 1m CHoCH" : "Scanning"))
-    string shortStatus = openBearTrade ? "SHORT OPEN @ " + str.tostring(pendingBearE, format.mintick) : (not na(pendingBearE) ? "50% @ " + str.tostring(pendingBearE, format.mintick) + " (" + str.tostring(brLots, "#.##") + " lots)" : (bearWaitChoch ? "5m Swept -> Wait 1m CHoCH" : "Scanning"))
+    string longStatus  = openBullTrade ? "LONG OPEN @ " + str.tostring(pendingBullE, format.mintick) : (not na(pendingBullE) ? "50% @ " + str.tostring(pendingBullE, format.mintick) + " (" + str.tostring(blLots, "#.##") + " lots)" : (bullWaitChoch ? (htfLabel + " Swept -> Wait " + ltfLabel + " CHoCH") : "Scanning"))
+    string shortStatus = openBearTrade ? "SHORT OPEN @ " + str.tostring(pendingBearE, format.mintick) : (not na(pendingBearE) ? "50% @ " + str.tostring(pendingBearE, format.mintick) + " (" + str.tostring(brLots, "#.##") + " lots)" : (bearWaitChoch ? (htfLabel + " Swept -> Wait " + ltfLabel + " CHoCH") : "Scanning"))
 
     int decidedTrades = totalWins + totalLosses
     float winRate     = decidedTrades > 0 ? (float(totalWins) / float(decidedTrades)) * 100.0 : 0.0
@@ -584,7 +591,7 @@ if showTable and barstate.islast
     table.cell(tbl, 1, 2, longStatus, text_color=bullColor, text_size=bodySize, text_formatting=text.format_bold)
     table.cell(tbl, 0, 3, "Short State", text_color=lblCol, text_size=bodySize, text_formatting=text.format_bold)
     table.cell(tbl, 1, 3, shortStatus, text_color=bearColor, text_size=bodySize, text_formatting=text.format_bold)
-    table.cell(tbl, 0, 4, "5m High / Low", text_color=lblCol, text_size=bodySize, text_formatting=text.format_bold)
+    table.cell(tbl, 0, 4, htfLabel + " High / Low", text_color=lblCol, text_size=bodySize, text_formatting=text.format_bold)
     table.cell(tbl, 1, 4, (na(active5mHigh) ? "-" : str.tostring(active5mHigh, format.mintick)) + " / " + (na(active5mLow) ? "-" : str.tostring(active5mLow, format.mintick)), text_color=color.white, text_size=bodySize, text_formatting=text.format_bold)
     table.cell(tbl, 0, 5, "Risk / Unit", text_color=lblCol, text_size=bodySize, text_formatting=text.format_bold)
     table.cell(tbl, 1, 5, "$" + str.tostring(riskUsd, "#.##") + " / $" + str.tostring(usdPerPoint, "#.##"), text_color=entryColor, text_size=bodySize, text_formatting=text.format_bold)

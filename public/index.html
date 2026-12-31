@@ -246,11 +246,19 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <label class="block space-y-1">
-              <span class="text-slate-300">5m Pivot Lookback (L/R bars)</span>
+              <span class="text-slate-300">Sweep Timeframe (min)</span>
+              <input type="number" id="cfgHtfMinutes" value="5" min="1" max="240" class="w-full rounded-lg px-3 py-2 text-sm" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-slate-300">Intrabar Confirmation (Min 1m)</span>
+              <input type="number" id="cfgLtfMinutes" value="1" min="1" max="60" class="w-full rounded-lg px-3 py-2 text-sm" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-slate-300">Sweep TF Pivot Lookback (L/R bars)</span>
               <input type="number" id="cfgHtfPivot" value="2" min="1" max="15" class="w-full rounded-lg px-3 py-2 text-sm" />
             </label>
             <label class="block space-y-1">
-              <span class="text-slate-300">1m Swing Lookback (L/R bars)</span>
+              <span class="text-slate-300">Intrabar Swing Lookback (L/R bars)</span>
               <input type="number" id="cfgLtfPivot" value="6" min="1" max="10" class="w-full rounded-lg px-3 py-2 text-sm" />
             </label>
             <label class="block space-y-1">
@@ -700,6 +708,8 @@
         `SCAN_SECRET=${cfg?.cronToken || 'replace-with-random-secret'}`,
         `SCANNER_ENABLED=${cfg?.enabled !== false}`,
         `SYMBOLS=${(cfg?.symbols || ['XAUUSD', 'NAS100']).join(',')}`,
+        `HTF_MINUTES=${cfg?.htfMinutes ?? 5}`,
+        `LTF_MINUTES=${cfg?.ltfMinutes ?? 1}`,
         `HTF_PIVOT_LEN=${cfg?.htfPivotLen ?? 2}`,
         `LTF_PIVOT_LEN=${cfg?.ltfPivotLen ?? 6}`,
         `MAX_CHOCH_WAIT_BARS=${cfg?.maxChochWaitBars ?? 30}`,
@@ -733,6 +743,8 @@
 
     function fillConfigForm(cfg) {
       document.getElementById('cfgEnabled').checked = cfg.enabled !== false;
+      document.getElementById('cfgHtfMinutes').value = cfg.htfMinutes ?? 5;
+      document.getElementById('cfgLtfMinutes').value = cfg.ltfMinutes ?? 1;
       document.getElementById('cfgHtfPivot').value = cfg.htfPivotLen ?? 2;
       document.getElementById('cfgLtfPivot').value = cfg.ltfPivotLen ?? 6;
       document.getElementById('cfgMaxChoch').value = cfg.maxChochWaitBars ?? 30;
@@ -784,6 +796,8 @@
         cronToken: currentConfig?.cronToken && currentConfig.cronToken !== '********' ? currentConfig.cronToken : undefined,
         enabled: document.getElementById('cfgEnabled').checked,
         symbols,
+        htfMinutes: parseInt(document.getElementById('cfgHtfMinutes').value || '5', 10),
+        ltfMinutes: parseInt(document.getElementById('cfgLtfMinutes').value || '1', 10),
         htfPivotLen: parseInt(document.getElementById('cfgHtfPivot').value || '2', 10),
         ltfPivotLen: parseInt(document.getElementById('cfgLtfPivot').value || '6', 10),
         maxChochWaitBars: parseInt(document.getElementById('cfgMaxChoch').value || '30', 10),

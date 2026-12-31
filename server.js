@@ -31,6 +31,8 @@ function buildEnvConfig() {
     cronToken: (process.env.SCAN_SECRET || '').trim(),
     enabled: parseBool(process.env.SCANNER_ENABLED, true),
     symbols: rawSyms.length ? rawSyms : ['XAUUSD', 'NAS100'],
+    htfMinutes: Math.max(1, Math.min(240, Number(process.env.HTF_MINUTES || 5))),
+    ltfMinutes: Math.max(1, Math.min(60, Number(process.env.LTF_MINUTES || 1))),
     htfPivotLen: Number(process.env.HTF_PIVOT_LEN || 2),
     ltfPivotLen: Number(process.env.LTF_PIVOT_LEN || 6),
     maxChochWaitBars: Number(process.env.MAX_CHOCH_WAIT_BARS || 30),
@@ -170,6 +172,8 @@ async function runScanCycle() {
 
   const { data: marketMap, tvError } = await loadMarketData(symbols, {
     twelveDataApiKey: config.twelveDataApiKey || '',
+    ltfMinutes: config.ltfMinutes ?? 1,
+    htfMinutes: config.htfMinutes ?? 5,
   });
 
   const riskConfig = getRiskConfig(config);
@@ -288,6 +292,14 @@ app.post('/api/config', (req, res) => {
     cronToken: incoming.cronToken && incoming.cronToken !== '********' ? String(incoming.cronToken).trim() : prev.cronToken,
     enabled: incoming.enabled !== undefined ? Boolean(incoming.enabled) : prev.enabled,
     symbols: symbols.length ? symbols : ['XAUUSD', 'NAS100'],
+    htfMinutes: Math.max(1, Math.min(240, parseInt(incoming.htfMinutes ?? prev.htfMinutes, 10) || 5)),
+    ltfMinutes: Math.max(
+      1,
+      Math.min(
+        Math.max(1, Math.min(240, parseInt(incoming.htfMinutes ?? prev.htfMinutes, 10) || 5)),
+        Math.min(60, parseInt(incoming.ltfMinutes ?? prev.ltfMinutes, 10) || 1)
+      )
+    ),
     htfPivotLen: Math.max(1, Math.min(15, parseInt(incoming.htfPivotLen ?? prev.htfPivotLen, 10) || 2)),
     ltfPivotLen: Math.max(1, Math.min(10, parseInt(incoming.ltfPivotLen ?? prev.ltfPivotLen, 10) || 6)),
     maxChochWaitBars: Math.max(5, Math.min(120, parseInt(incoming.maxChochWaitBars ?? prev.maxChochWaitBars, 10) || 30)),

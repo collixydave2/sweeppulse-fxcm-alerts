@@ -172,4 +172,91 @@ const weakRes = evaluateSetup({
 });
 assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle should not arm bullish CHoCH wait');
 
+// Test 5: Custom intrabar & sweep timeframe (3m intrabar, 15m sweep)
+{
+  const customSettings = {
+    htfMinutes: 15,
+    ltfMinutes: 3,
+    htfPivotLen: 2,
+    ltfPivotLen: 2,
+    htfPoolSize: 6,
+    maxChochWaitBars: 30,
+    maxEntryWaitBars: 45,
+    singleActiveSetup: true,
+    requireSweepCandleClose: true,
+    minSlAtrMult: 0,
+    beTriggerR: 1.5,
+  };
+  const baseT = 1700010000; // divisible by 900 (15m)
+  const htfCustom = [];
+  for (let i = 0; i < 12; i++) {
+    const t = baseT + i * 900;
+    const isPivotLow = i === 6;
+    htfCustom.push({
+      time: t,
+      open: 2010,
+      high: 2015,
+      low: isPivotLow ? 2000 : 2005,
+      close: 2012,
+      volume: 100,
+    });
+  }
+  // Sweep bar at i=12 (t = baseT + 10800, closes at baseT + 11700): wicks below 2000 to 1998, closes green at 2008
+  htfCustom.push({
+    time: baseT + 12 * 900,
+    open: 2004,
+    high: 2009,
+    low: 1998,
+    close: 2008,
+    volume: 100,
+  });
+
+  const sweepEnd = baseT + 13 * 900; // 15m sweep closes at +11700
+  const ltfCustom = [];
+  for (let j = -20; j < 0; j++) {
+    const t = sweepEnd + j * 180;
+    const isSwingHigh = j === -3;
+    ltfCustom.push({
+      time: t,
+      open: 2006,
+      high: isSwingHigh ? 2011 : 2008,
+      low: 2004,
+      close: 2007,
+      volume: 100,
+    });
+  }
+  const initRes = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: ltfCustom,
+    bars5m: htfCustom,
+    prevState: null,
+    settings: customSettings,
+    nowSec: sweepEnd + 180,
+  });
+  assert.equal(initRes.nextState.statusLabel, 'Scanning 15m liquidity pools');
+
+  // 3m bar starting at sweepEnd triggers sweep pickup and breaks above 2011 -> bullish CHoCH
+  ltfCustom.push({
+    time: sweepEnd,
+    open: 2008,
+    high: 2014,
+    low: 2007,
+    close: 2013,
+    volume: 100,
+  });
+
+  const customRes = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: ltfCustom,
+    bars5m: htfCustom,
+    prevState: initRes.nextState,
+    settings: customSettings,
+    nowSec: sweepEnd + 360,
+  });
+  assert.equal(customRes.events.length, 1, 'Custom 15m/3m setup should trigger 1 CHoCH signal');
+  assert.equal(customRes.events[0].eventType, 'CHOCH_CONFIRMED', 'Custom 15m/3m event should be CHOCH_CONFIRMED');
+  assert.equal(customRes.events[0].direction, 'LONG', 'Custom 15m/3m signal should be LONG');
+  assert.equal(customRes.events[0].entry50, 2004.5, '50% entry between 1998 low and 2011 MSS should be 2004.5');
+}
+
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');
