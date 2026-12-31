@@ -247,11 +247,11 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <label class="block space-y-1">
               <span class="text-slate-300">5m Pivot Lookback (L/R bars)</span>
-              <input type="number" id="cfgHtfPivot" value="3" min="1" max="15" class="w-full rounded-lg px-3 py-2 text-sm" />
+              <input type="number" id="cfgHtfPivot" value="2" min="1" max="15" class="w-full rounded-lg px-3 py-2 text-sm" />
             </label>
             <label class="block space-y-1">
               <span class="text-slate-300">1m Swing Lookback (L/R bars)</span>
-              <input type="number" id="cfgLtfPivot" value="2" min="1" max="10" class="w-full rounded-lg px-3 py-2 text-sm" />
+              <input type="number" id="cfgLtfPivot" value="6" min="1" max="10" class="w-full rounded-lg px-3 py-2 text-sm" />
             </label>
             <label class="block space-y-1">
               <span class="text-slate-300">Max 1m Bars Wait for CHoCH</span>
@@ -700,8 +700,8 @@
         `SCAN_SECRET=${cfg?.cronToken || 'replace-with-random-secret'}`,
         `SCANNER_ENABLED=${cfg?.enabled !== false}`,
         `SYMBOLS=${(cfg?.symbols || ['XAUUSD', 'NAS100']).join(',')}`,
-        `HTF_PIVOT_LEN=${cfg?.htfPivotLen ?? 3}`,
-        `LTF_PIVOT_LEN=${cfg?.ltfPivotLen ?? 2}`,
+        `HTF_PIVOT_LEN=${cfg?.htfPivotLen ?? 2}`,
+        `LTF_PIVOT_LEN=${cfg?.ltfPivotLen ?? 6}`,
         `MAX_CHOCH_WAIT_BARS=${cfg?.maxChochWaitBars ?? 30}`,
         `MAX_ENTRY_WAIT_BARS=${cfg?.maxEntryWaitBars ?? 45}`,
         `ALLOW_LONGS=${cfg?.allowLongs !== false}`,
@@ -733,8 +733,8 @@
 
     function fillConfigForm(cfg) {
       document.getElementById('cfgEnabled').checked = cfg.enabled !== false;
-      document.getElementById('cfgHtfPivot').value = cfg.htfPivotLen ?? 3;
-      document.getElementById('cfgLtfPivot').value = cfg.ltfPivotLen ?? 2;
+      document.getElementById('cfgHtfPivot').value = cfg.htfPivotLen ?? 2;
+      document.getElementById('cfgLtfPivot').value = cfg.ltfPivotLen ?? 6;
       document.getElementById('cfgMaxChoch').value = cfg.maxChochWaitBars ?? 30;
       document.getElementById('cfgMaxEntry').value = cfg.maxEntryWaitBars ?? 45;
       document.getElementById('cfgRiskUsd').value = cfg.riskUsd ?? 100;
@@ -784,8 +784,8 @@
         cronToken: currentConfig?.cronToken && currentConfig.cronToken !== '********' ? currentConfig.cronToken : undefined,
         enabled: document.getElementById('cfgEnabled').checked,
         symbols,
-        htfPivotLen: parseInt(document.getElementById('cfgHtfPivot').value || '3', 10),
-        ltfPivotLen: parseInt(document.getElementById('cfgLtfPivot').value || '2', 10),
+        htfPivotLen: parseInt(document.getElementById('cfgHtfPivot').value || '2', 10),
+        ltfPivotLen: parseInt(document.getElementById('cfgLtfPivot').value || '6', 10),
         maxChochWaitBars: parseInt(document.getElementById('cfgMaxChoch').value || '30', 10),
         maxEntryWaitBars: parseInt(document.getElementById('cfgMaxEntry').value || '45', 10),
         riskUsd: Number(document.getElementById('cfgRiskUsd').value || 0),

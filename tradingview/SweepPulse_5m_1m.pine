@@ -7,9 +7,9 @@ indicator("SweepPulse: 5m Liquidity Sweep -> 1m CHoCH -> 50% Entry (1m & 5m Non-
 grpSwings   = "Swing & Structure Settings"
 htfTf       = input.timeframe("5", "Liquidity Sweep Timeframe", group=grpSwings)
 ltfTf       = "1"
-htfPivotLen = input.int(3, "5m Pivot Lookback (Bars Left/Right)", minval=1, maxval=15, group=grpSwings)
+htfPivotLen = input.int(2, "5m Pivot Lookback (Bars Left/Right)", minval=1, maxval=15, group=grpSwings)
 htfPoolSize = input.int(6, "5m Untapped Liquidity Levels to Track", minval=1, maxval=15, group=grpSwings)
-ltfPivotLen = input.int(2, "1m Swing Lookback (Bars Left/Right)", minval=1, maxval=10, group=grpSwings)
+ltfPivotLen = input.int(6, "1m Swing Lookback (Bars Left/Right)", minval=1, maxval=10, group=grpSwings)
 
 grpSetup    = "Setup & Entry Rules"
 singleActiveSetup       = input.bool(true, "Single Active Setup Lock (Prevent Multiple Setups / Entries)", group=grpSetup)
