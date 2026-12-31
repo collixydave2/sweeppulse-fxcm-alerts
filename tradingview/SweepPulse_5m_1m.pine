@@ -1,0 +1,287 @@
+//@version=6
+indicator("SweepPulse: 5m Liquidity Sweep -> 1m CHoCH -> 50% Entry", overlay=true, max_lines_count=200, max_labels_count=200, max_boxes_count=100)
+
+// ============================================================================
+// INPUTS
+// ============================================================================
+grpSwings   = "Swing & Structure Settings"
+htfTf       = input.timeframe("5", "Liquidity Sweep Timeframe", group=grpSwings)
+htfPivotLen = input.int(3, "5m Pivot Lookback (Bars Left/Right)", minval=1, maxval=15, group=grpSwings)
+htfPoolSize = input.int(6, "5m Untapped Liquidity Levels to Track", minval=1, maxval=15, group=grpSwings)
+ltfPivotLen = input.int(2, "1m Swing Lookback (Bars Left/Right)", minval=1, maxval=10, group=grpSwings)
+
+grpSetup    = "Setup & Entry Rules"
+maxChochWaitBars = input.int(30, "Max 1m Bars to Wait for CHoCH After Sweep", minval=5, maxval=120, group=grpSetup)
+maxEntryWaitBars = input.int(45, "Max 1m Bars to Wait for 50% Retrace", minval=5, maxval=240, group=grpSetup)
+allowLongs  = input.bool(true, "Enable Long Setups", group=grpSetup)
+allowShorts = input.bool(true, "Enable Short Setups", group=grpSetup)
+
+grpRisk     = "Lot Size Calculator"
+riskUsd     = input.float(100.0, "Account Risk per Trade ($)", minval=1.0, step=10.0, group=grpRisk)
+usdPerPoint = input.float(100.0, "$ Value per 1.00 Price Move (1.00 Lot)", minval=0.01, step=1.0, tooltip="Standard MT4/MT5 Gold (100oz)=100 | FXCM Trading Station Gold (1oz)=1 | NAS100 (1 contract)=1, (10 contracts)=10, (FXCM micronized)=0.1", group=grpRisk)
+lotStep     = input.float(0.01, "Minimum Lot Step", minval=0.001, step=0.01, group=grpRisk)
+
+grpVisual   = "Visuals & Dashboard"
+show5mPools = input.bool(true, "Show Active 5m Liquidity Levels", group=grpVisual)
+showTable   = input.bool(true, "Show Live Status Table", group=grpVisual)
+bullColor   = input.color(color.new(#10b981, 0), "Bullish Color", group=grpVisual)
+bearColor   = input.color(color.new(#ef4444, 0), "Bearish Color", group=grpVisual)
+entryColor  = input.color(color.new(#f59e0b, 0), "50% Entry Color", group=grpVisual)
+
+// ============================================================================
+// 5M LIQUIDITY SWEEP ENGINE (NON-REPAINTING ON 5M BAR CLOSE)
+// ============================================================================
+f_htfSweepTracker() =>
+    var array<float> swingHighs = array.new_float()
+    var array<float> swingLows  = array.new_float()
+
+    ph = ta.pivothigh(high, htfPivotLen, htfPivotLen)
+    pl = ta.pivotlow(low, htfPivotLen, htfPivotLen)
+
+    if not na(ph)
+        array.push(swingHighs, ph)
+        if array.size(swingHighs) > htfPoolSize
+            array.shift(swingHighs)
+
+    if not na(pl)
+        array.push(swingLows, pl)
+        if array.size(swingLows) > htfPoolSize
+            array.shift(swingLows)
+
+    bool bullSweep = false
+    float sweptLowLevel = na
+    float sweepCandleLow = na
+
+    // Bullish sweep: 5m wick breaks below a 5m swing low and 5m candle closes back above it
+    if array.size(swingLows) > 0
+        for i = array.size(swingLows) - 1 to 0
+            lvl = array.get(swingLows, i)
+            if low < lvl and close > lvl
+                bullSweep := true
+                sweptLowLevel := lvl
+                sweepCandleLow := low
+                array.remove(swingLows, i)
+            else if close < lvl
+                // Invalidated (broken with body close, not a sweep)
+                array.remove(swingLows, i)
+
+    bool bearSweep = false
+    float sweptHighLevel = na
+    float sweepCandleHigh = na
+
+    // Bearish sweep: 5m wick breaks above a 5m swing high and 5m candle closes back below it
+    if array.size(swingHighs) > 0
+        for i = array.size(swingHighs) - 1 to 0
+            lvl = array.get(swingHighs, i)
+            if high > lvl and close < lvl
+                bearSweep := true
+                sweptHighLevel := lvl
+                sweepCandleHigh := high
+                array.remove(swingHighs, i)
+            else if close > lvl
+                array.remove(swingHighs, i)
+
+    float latest5mHigh = array.size(swingHighs) > 0 ? array.get(swingHighs, array.size(swingHighs) - 1) : na
+    float latest5mLow  = array.size(swingLows)  > 0 ? array.get(swingLows,  array.size(swingLows)  - 1) : na
+
+    [bullSweep, sweptLowLevel, sweepCandleLow, bearSweep, sweptHighLevel, sweepCandleHigh, latest5mHigh, latest5mLow]
+
+// Fetch confirmed 5m bar data immediately at the open of the next 5m period (zero repainting)
+isNew5mBar = ta.change(time(htfTf)) != 0
+[rawBullSweep, rawSweptLowLvl, rawSweepLow, rawBearSweep, rawSweptHighLvl, rawSweepHigh, active5mHigh, active5mLow] = request.security(
+     syminfo.tickerid,
+     htfTf,
+     f_htfSweepTracker()[1],
+     lookahead=barmerge.lookahead_on
+ )
+
+bullSweepNow = isNew5mBar and rawBullSweep and allowLongs
+bearSweepNow = isNew5mBar and rawBearSweep and allowShorts
+
+// ============================================================================
+// 1M SWING STRUCTURE (FOR 1M CHoCH / MSS LINE)
+// ============================================================================
+ltfPh = ta.pivothigh(high, ltfPivotLen, ltfPivotLen)
+ltfPl = ta.pivotlow(low, ltfPivotLen, ltfPivotLen)
+
+var float last1mSwingHigh = na
+var float last1mSwingLow  = na
+if not na(ltfPh)
+    last1mSwingHigh := ltfPh
+if not na(ltfPl)
+    last1mSwingLow := ltfPl
+
+// ============================================================================
+// STATE MACHINE: 5M SWEEP -> 1M CHoCH -> 50% ENTRY
+// ============================================================================
+// Bullish state
+var bool  bullWaitChoch   = false
+var float bullSweepLow    = na
+var float bullSweptLvl    = na
+var float bullMssLine     = na
+var int   bullSweepBar    = na
+
+var bool  bullWait50      = false
+var float bullEntry50     = na
+var float bullStop50      = na
+var float bullMss50       = na
+var int   bullChochBar    = na
+
+// Bearish state
+var bool  bearWaitChoch   = false
+var float bearSweepHigh   = na
+var float bearSweptLvl    = na
+var float bearMssLine     = na
+var int   bearSweepBar    = na
+
+var bool  bearWait50      = false
+var float bearEntry50     = na
+var float bearStop50      = na
+var float bearMss50       = na
+var int   bearChochBar    = na
+
+// Reset/arm on confirmed 5m sweep
+if bullSweepNow
+    bullWaitChoch := true
+    bullSweepLow  := rawSweepLow
+    bullSweptLvl  := rawSweptLowLvl
+    bullMssLine   := last1mSwingHigh
+    bullSweepBar  := bar_index
+    label.new(bar_index, low, "5m Sweep Low\n" + str.tostring(rawSweptLowLvl, format.mintick), style=label.style_label_up, color=color.new(bullColor, 20), textcolor=color.white, size=size.tiny)
+
+if bearSweepNow
+    bearWaitChoch := true
+    bearSweepHigh := rawSweepHigh
+    bearSweptLvl  := rawSweptHighLvl
+    bearMssLine   := last1mSwingLow
+    bearSweepBar  := bar_index
+    label.new(bar_index, high, "5m Sweep High\n" + str.tostring(rawSweptHighLvl, format.mintick), style=label.style_label_down, color=color.new(bearColor, 20), textcolor=color.white, size=size.tiny)
+
+// While waiting for 1m CHoCH, keep MSS line tight to newer lower-highs / higher-lows
+if bullWaitChoch and not na(ltfPh)
+    bullMssLine := na(bullMssLine) ? ltfPh : math.min(bullMssLine, ltfPh)
+
+if bearWaitChoch and not na(ltfPl)
+    bearMssLine := na(bearMssLine) ? ltfPl : math.max(bearMssLine, ltfPl)
+
+// Check 1m CHoCH confirmation (1m body close beyond MSS line)
+bool bullChochFired = false
+bool bearChochFired = false
+bool bullTap50Fired = false
+bool bearTap50Fired = false
+
+f_calcLots(float entryP, float slP) =>
+    float dist = math.abs(entryP - slP)
+    float raw = dist > 0 and usdPerPoint > 0 ? riskUsd / (dist * usdPerPoint) : 0.0
+    float floored = lotStep > 0 ? math.floor(raw / lotStep) * lotStep : raw
+    [dist, floored]
+
+if bullWaitChoch and barstate.isconfirmed
+    if low < bullSweepLow or (bar_index - bullSweepBar > maxChochWaitBars)
+        bullWaitChoch := false
+    else if not na(bullMssLine) and close > bullMssLine
+        bullChochFired := true
+        bullWaitChoch  := false
+        bullWait50     := true
+        bullStop50     := bullSweepLow
+        bullMss50      := bullMssLine
+        bullEntry50    := (bullSweepLow + bullMssLine) / 2.0
+        bullChochBar   := bar_index
+        [bDist, bLots] = f_calcLots(bullEntry50, bullStop50)
+
+        line.new(bullSweepBar, bullMssLine, bar_index + 15, bullMssLine, color=bullColor, width=2, style=line.style_solid)
+        line.new(bar_index, bullEntry50, bar_index + 25, bullEntry50, color=entryColor, width=2, style=line.style_dashed)
+        line.new(bar_index, bullStop50, bar_index + 25, bullStop50, color=bearColor, width=1, style=line.style_dotted)
+        box.new(bar_index, bullMssLine, bar_index + 20, bullStop50, border_color=color.new(bullColor, 70), bgcolor=color.new(bullColor, 92))
+        label.new(bar_index, bullEntry50, "LONG 50% @ " + str.tostring(bullEntry50, format.mintick) + "\nMSS: " + str.tostring(bullMssLine, format.mintick) + "\nSL: " + str.tostring(bullStop50, format.mintick) + " (Δ " + str.tostring(bDist, format.mintick) + ")\nLots ($" + str.tostring(riskUsd, "#.##") + "): " + str.tostring(bLots, "#.###"), style=label.style_label_left, color=bullColor, textcolor=color.white, size=size.small)
+
+if bearWaitChoch and barstate.isconfirmed
+    if high > bearSweepHigh or (bar_index - bearSweepBar > maxChochWaitBars)
+        bearWaitChoch := false
+    else if not na(bearMssLine) and close < bearMssLine
+        bearChochFired := true
+        bearWaitChoch  := false
+        bearWait50     := true
+        bearStop50     := bearSweepHigh
+        bearMss50      := bearMssLine
+        bearEntry50    := (bearSweepHigh + bearMssLine) / 2.0
+        bearChochBar   := bar_index
+        [sDist, sLots] = f_calcLots(bearEntry50, bearStop50)
+
+        line.new(bearSweepBar, bearMssLine, bar_index + 15, bearMssLine, color=bearColor, width=2, style=line.style_solid)
+        line.new(bar_index, bearEntry50, bar_index + 25, bearEntry50, color=entryColor, width=2, style=line.style_dashed)
+        line.new(bar_index, bearStop50, bar_index + 25, bearStop50, color=bullColor, width=1, style=line.style_dotted)
+        box.new(bar_index, bearStop50, bar_index + 20, bearMssLine, border_color=color.new(bearColor, 70), bgcolor=color.new(bearColor, 92))
+        label.new(bar_index, bearEntry50, "SHORT 50% @ " + str.tostring(bearEntry50, format.mintick) + "\nMSS: " + str.tostring(bearMssLine, format.mintick) + "\nSL: " + str.tostring(bearStop50, format.mintick) + " (Δ " + str.tostring(sDist, format.mintick) + ")\nLots ($" + str.tostring(riskUsd, "#.##") + "): " + str.tostring(sLots, "#.###"), style=label.style_label_left, color=bearColor, textcolor=color.white, size=size.small)
+
+// Check 50% entry tap on subsequent bars
+if bullWait50 and bar_index > bullChochBar
+    if low < bullStop50 or (bar_index - bullChochBar > maxEntryWaitBars)
+        bullWait50 := false
+    else if low <= bullEntry50
+        bullTap50Fired := true
+        bullWait50 := false
+        label.new(bar_index, bullEntry50, "LONG 50% TAPPED\n" + str.tostring(bullEntry50, format.mintick), style=label.style_label_up, color=entryColor, textcolor=color.black, size=size.small)
+
+if bearWait50 and bar_index > bearChochBar
+    if high > bearStop50 or (bar_index - bearChochBar > maxEntryWaitBars)
+        bearWait50 := false
+    else if high >= bearEntry50
+        bearTap50Fired := true
+        bearWait50 := false
+        label.new(bar_index, bearEntry50, "SHORT 50% TAPPED\n" + str.tostring(bearEntry50, format.mintick), style=label.style_label_down, color=entryColor, textcolor=color.black, size=size.small)
+
+// ============================================================================
+// PLOTS & ALERTS
+// ============================================================================
+plot(show5mPools ? active5mHigh : na, "Active 5m Liquidity High", color=color.new(bearColor, 55), style=plot.style_stepline)
+plot(show5mPools ? active5mLow  : na, "Active 5m Liquidity Low",  color=color.new(bullColor, 55), style=plot.style_stepline)
+plot(bullWait50 ? bullEntry50 : na, "Pending Long 50% Entry",  color=entryColor, style=plot.style_linebr, linewidth=2)
+plot(bearWait50 ? bearEntry50 : na, "Pending Short 50% Entry", color=entryColor, style=plot.style_linebr, linewidth=2)
+
+plotshape(bullChochFired, "Bullish 1m CHoCH", shape.triangleup,   location.belowbar, bullColor,  size=size.small)
+plotshape(bearChochFired, "Bearish 1m CHoCH", shape.triangledown, location.abovebar, bearColor,  size=size.small)
+plotshape(bullTap50Fired, "Long 50% Tapped",  shape.diamond,      location.belowbar, entryColor, size=size.small)
+plotshape(bearTap50Fired, "Short 50% Tapped", shape.diamond,      location.abovebar, entryColor, size=size.small)
+
+if bullChochFired
+    [bDistA, bLotsA] = f_calcLots(bullEntry50, bullStop50)
+    alert("BULLISH SETUP CONFIRMED on " + syminfo.ticker + " | 1m CHoCH above " + str.tostring(bullMss50, format.mintick) + " | 50% Limit Entry: " + str.tostring(bullEntry50, format.mintick) + " | Sweep Low SL: " + str.tostring(bullStop50, format.mintick) + " | Suggested Lots: " + str.tostring(bLotsA, "#.###"), alert.freq_once_per_bar_close)
+
+if bearChochFired
+    [sDistA, sLotsA] = f_calcLots(bearEntry50, bearStop50)
+    alert("BEARISH SETUP CONFIRMED on " + syminfo.ticker + " | 1m CHoCH below " + str.tostring(bearMss50, format.mintick) + " | 50% Limit Entry: " + str.tostring(bearEntry50, format.mintick) + " | Sweep High SL: " + str.tostring(bearStop50, format.mintick) + " | Suggested Lots: " + str.tostring(sLotsA, "#.###"), alert.freq_once_per_bar_close)
+
+if bullTap50Fired
+    [bDistT, bLotsT] = f_calcLots(bullEntry50, bullStop50)
+    alert("LONG 50% ENTRY TAPPED on " + syminfo.ticker + " @ " + str.tostring(bullEntry50, format.mintick) + " | SL: " + str.tostring(bullStop50, format.mintick) + " | Lots: " + str.tostring(bLotsT, "#.###"), alert.freq_once_per_bar)
+
+if bearTap50Fired
+    [sDistT, sLotsT] = f_calcLots(bearEntry50, bearStop50)
+    alert("SHORT 50% ENTRY TAPPED on " + syminfo.ticker + " @ " + str.tostring(bearEntry50, format.mintick) + " | SL: " + str.tostring(bearStop50, format.mintick) + " | Lots: " + str.tostring(sLotsT, "#.###"), alert.freq_once_per_bar)
+
+alertcondition(bullChochFired or bearChochFired or bullTap50Fired or bearTap50Fired, title="Any SweepPulse Signal", message="SweepPulse setup triggered on {{ticker}} @ {{close}}")
+
+// ============================================================================
+// STATUS TABLE
+// ============================================================================
+if showTable and barstate.islast
+    var table tbl = table.new(position.top_right, 2, 6, bgcolor=color.new(#0f172a, 15), border_color=color.new(#334155, 0), border_width=1)
+    table.cell(tbl, 0, 0, "SweepPulse", text_color=color.white, text_size=size.small, bgcolor=color.new(#1e293b, 0))
+    table.cell(tbl, 1, 0, syminfo.ticker, text_color=entryColor, text_size=size.small, bgcolor=color.new(#1e293b, 0))
+
+    [blDist, blLots] = f_calcLots(bullEntry50, bullStop50)
+    [brDist, brLots] = f_calcLots(bearEntry50, bearStop50)
+    string longStatus = bullWait50 ? "50% @ " + str.tostring(bullEntry50, format.mintick) + " (" + str.tostring(blLots, "#.##") + " lots)" : (bullWaitChoch ? "5m Swept -> Wait 1m CHoCH" : "Scanning")
+    string shortStatus = bearWait50 ? "50% @ " + str.tostring(bearEntry50, format.mintick) + " (" + str.tostring(brLots, "#.##") + " lots)" : (bearWaitChoch ? "5m Swept -> Wait 1m CHoCH" : "Scanning")
+
+    table.cell(tbl, 0, 1, "Long State", text_color=color.silver, text_size=size.tiny)
+    table.cell(tbl, 1, 1, longStatus, text_color=bullColor, text_size=size.tiny)
+    table.cell(tbl, 0, 2, "Short State", text_color=color.silver, text_size=size.tiny)
+    table.cell(tbl, 1, 2, shortStatus, text_color=bearColor, text_size=size.tiny)
+    table.cell(tbl, 0, 3, "5m High Pool", text_color=color.silver, text_size=size.tiny)
+    table.cell(tbl, 1, 3, na(active5mHigh) ? "-" : str.tostring(active5mHigh, format.mintick), text_color=color.white, text_size=size.tiny)
+    table.cell(tbl, 0, 4, "5m Low Pool", text_color=color.silver, text_size=size.tiny)
+    table.cell(tbl, 1, 4, na(active5mLow) ? "-" : str.tostring(active5mLow, format.mintick), text_color=color.white, text_size=size.tiny)
+    table.cell(tbl, 0, 5, "Risk / Unit", text_color=color.silver, text_size=size.tiny)
+    table.cell(tbl, 1, 5, "$" + str.tostring(riskUsd, "#.##") + " / $" + str.tostring(usdPerPoint, "#.##"), text_color=entryColor, text_size=size.tiny)

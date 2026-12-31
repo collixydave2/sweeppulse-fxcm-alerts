@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: sweeppulse-fxcm-alerts
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SCAN_SECRET
+        generateValue: true
+      - key: SCANNER_ENABLED
+        value: "true"
+      - key: SYMBOLS
+        value: XAUUSD,NAS100
+      - key: RISK_USD
+        value: "100"
+      - key: XAU_CONTRACT_VALUE
+        value: "100"
+      - key: NAS_CONTRACT_VALUE
+        value: "1"

@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SweepPulse — FXCM 5m Sweep / 1m CHoCH Alert &amp; Lot Size Terminal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #070b14; color: #e2e8f0; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    .glass { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(51, 65, 85, 0.65); backdrop-filter: blur(10px); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    input, select, textarea { background: #0b1220; border: 1px solid #334155; color: #f8fafc; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #f59e0b; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <!-- Header -->
+    <header class="glass rounded-2xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="inline-flex h-3 w-3 rounded-full bg-emerald-400 animate-pulse"></span>
+          <h1 class="text-xl font-bold tracking-tight text-white">SweepPulse Alert Terminal</h1>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">FXCM Feed • 5m → 1m → 50%</span>
+        </div>
+        <p class="text-sm text-slate-400 mt-1">
+          Monitors <strong class="text-slate-200">FX:XAUUSD</strong> (Gold) &amp; <strong class="text-slate-200">FX:NAS100</strong> 24/7 for 5m liquidity sweeps, 1m body-close CHoCH, 50% entries, and exact lot sizing.
+        </p>
+      </div>
+      <div id="pinControls" class="hidden flex items-center gap-2">
+        <input type="password" id="pinInput" placeholder="Dashboard PIN" class="rounded-lg px-3 py-2 text-xs w-36" />
+        <button id="unlockPinBtn" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">Unlock</button>
+      </div>
+    </header>
+
+    <!-- Toast Banner -->
+    <div id="toastBanner" class="hidden rounded-xl p-3.5 text-sm font-medium border"></div>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex flex-wrap gap-2">
+      <button data-tab="monitor" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-slate-950">Live Monitor &amp; Lot Calculator</button>
+      <button data-tab="channels" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800">Telegram / Discord / App / Email</button>
+      <button data-tab="automation" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800">24/7 Free Host &amp; Cron Setup</button>
+      <button data-tab="pinescript" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800">TradingView Pine Script</button>
+    </nav>
+
+    <!-- TAB 1: LIVE MONITOR & LOT CALCULATOR -->
+    <section id="tab-monitor" class="tab-panel space-y-6">
+      <div class="glass rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-white">Live Market State (FXCM 5m + 1m)</h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Click <strong>Run Scan Now</strong> to fetch live FXCM candles immediately, or configure 1-minute background checks in the 24/7 tab.
+          </p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-300 bg-slate-900 px-3 py-2 rounded-lg border border-slate-700 cursor-pointer">
+            <input type="checkbox" id="liveAutoPoll" class="rounded" />
+            Auto-poll every 60s while open
+          </label>
+          <button id="scanNowBtn" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition">
+            Run Scan Now
+          </button>
+        </div>
+      </div>
+
+      <!-- Instrument Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-5 space-y-3" data-sym="XAUUSD">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Gold Spot</span>
+              <h3 class="text-lg font-bold text-white">FX:XAUUSD</h3>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" class="calc-fill-btn hidden text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">Calc Lot</button>
+              <a href="https://www.tradingview.com/chart/?symbol=FX%3AXAUUSD&interval=1" target="_blank" rel="noopener noreferrer"
+                 class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Chart ↗</a>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-slate-400">Live Price</div>
+              <div class="text-base font-bold text-white mono state-price">--</div>
+            </div>
+            <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-slate-400">5m Pool (High / Low)</div>
+              <div class="text-sm font-semibold text-slate-200 mono state-pools">-- / --</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800 text-xs space-y-1">
+            <div class="text-slate-400">Setup Status</div>
+            <div class="text-sm font-medium text-emerald-300 state-status">Click "Run Scan Now" to pull live FXCM candles</div>
+            <div class="text-slate-400 state-levels"></div>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-5 space-y-3" data-sym="NAS100">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Nasdaq 100</span>
+              <h3 class="text-lg font-bold text-white">FX:NAS100</h3>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" class="calc-fill-btn hidden text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">Calc Lot</button>
+              <a href="https://www.tradingview.com/chart/?symbol=FX%3ANAS100&interval=1" target="_blank" rel="noopener noreferrer"
+                 class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Chart ↗</a>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-slate-400">Live Price</div>
+              <div class="text-base font-bold text-white mono state-price">--</div>
+            </div>
+            <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-slate-400">5m Pool (High / Low)</div>
+              <div class="text-sm font-semibold text-slate-200 mono state-pools">-- / --</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800 text-xs space-y-1">
+            <div class="text-slate-400">Setup Status</div>
+            <div class="text-sm font-medium text-emerald-300 state-status">Click "Run Scan Now" to pull live FXCM candles</div>
+            <div class="text-slate-400 state-levels"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lot Size & Risk Calculator -->
+      <div class="glass rounded-2xl p-5 space-y-4" id="lotCalcCard">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-base font-semibold text-white">Position &amp; Lot Size Calculator</h3>
+            <p class="text-xs text-slate-400">Enter your account risk ($) and SL size (or Entry &amp; SL prices) to get your exact lot size.</p>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 text-amber-300 border border-slate-700">Floored to 0.01 lot so you never over-risk</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <label class="block space-y-1">
+            <span class="text-slate-300">Instrument</span>
+            <select id="calcSymbol" class="w-full rounded-lg px-3 py-2 text-sm">
+              <option value="XAUUSD">Gold (FX:XAUUSD)</option>
+              <option value="NAS100">Nasdaq 100 (FX:NAS100)</option>
+            </select>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-slate-300">Broker Contract Spec</span>
+            <select id="calcPreset" class="w-full rounded-lg px-3 py-2 text-sm">
+              <option value="100">Gold Standard MT4/MT5 (100 oz = $100/pt)</option>
+              <option value="1_xau">Gold FXCM Trading Station (1 oz = $1/pt)</option>
+              <option value="1_nas">NAS100 CFD (1 contract = $1/pt)</option>
+              <option value="10">NAS100 CFD (10 contracts = $10/pt)</option>
+              <option value="0.1">NAS100 FXCM Micronized ($0.10/pt)</option>
+              <option value="20">NQ E-Mini Futures ($20/pt)</option>
+              <option value="custom">Custom Value</option>
+            </select>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-slate-300">$ Value per 1.00 Move (1.00 Lot)</span>
+            <input type="number" id="calcPointValue" value="100" step="0.01" min="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-slate-300">Account Risk Amount ($)</span>
+            <input type="number" id="calcRiskUsd" value="100" step="1" min="1" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <label class="block space-y-1">
+            <span class="text-slate-300">SL Input Mode</span>
+            <select id="calcSlMode" class="w-full rounded-lg px-3 py-2 text-sm">
+              <option value="distance">Direct SL Size (Price Points)</option>
+              <option value="prices">From 50% Entry &amp; SL Price</option>
+            </select>
+          </label>
+          <label class="block space-y-1" id="calcDistWrap">
+            <span class="text-slate-300">SL Size (e.g. 3.50 Gold or 25.0 NAS100)</span>
+            <input type="number" id="calcSlDistance" value="3.50" step="0.01" min="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+          </label>
+          <label class="block space-y-1 hidden" id="calcEntryWrap">
+            <span class="text-slate-300">Entry Price (50% Level)</span>
+            <input type="number" id="calcEntryPrice" placeholder="e.g. 3558.50" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+          </label>
+          <label class="block space-y-1 hidden" id="calcSlPriceWrap">
+            <span class="text-slate-300">Stop Loss Price (Sweep Extreme)</span>
+            <input type="number" id="calcSlPrice" placeholder="e.g. 3555.00" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-slate-300">Optional: Balance &amp; Risk % Helper</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="number" id="calcBalance" placeholder="Bal ($)" step="100" class="w-full rounded-lg px-2 py-2 text-xs mono" />
+              <input type="number" id="calcRiskPct" placeholder="%" step="0.25" class="w-full rounded-lg px-2 py-2 text-xs mono" />
+            </div>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-900/90 rounded-xl p-4 border border-slate-800">
+          <div>
+            <div class="text-xs text-slate-400">Exact Lot Size</div>
+            <div id="calcOutLots" class="text-2xl font-extrabold text-emerald-400 mono">0.28</div>
+            <div id="calcOutRaw" class="text-[11px] text-slate-500 mono">Raw: 0.2857</div>
+          </div>
+          <div>
+            <div class="text-xs text-slate-400">Actual Risk at Lot Size</div>
+            <div id="calcOutRisk" class="text-lg font-bold text-white mono">$98.00</div>
+            <div id="calcOutPips" class="text-[11px] text-slate-400 mono">SL: 3.50 (350 pips)</div>
+          </div>
+          <div>
+            <div class="text-xs text-slate-400">2R Target Price</div>
+            <div id="calcOutTp2" class="text-base font-bold text-amber-300 mono">--</div>
+            <div class="text-[11px] text-slate-500">1:2 Risk-to-Reward</div>
+          </div>
+          <div>
+            <div class="text-xs text-slate-400">3R Target Price</div>
+            <div id="calcOutTp3" class="text-base font-bold text-sky-300 mono">--</div>
+            <div class="text-[11px] text-slate-500">1:3 Risk-to-Reward</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Alerts -->
+      <div class="glass rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-semibold text-white">Recent Triggered Alerts</h3>
+          <span class="text-xs text-slate-400">Shows 1m CHoCH confirmations, 50% entry taps &amp; test alerts</span>
+        </div>
+        <div id="alertsList" class="space-y-2 text-sm text-slate-400">
+          No alerts recorded yet.
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ALERT CHANNELS & STRATEGY RULES -->
+    <section id="tab-channels" class="tab-panel hidden space-y-6">
+      <form id="settingsForm" class="space-y-6">
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-semibold text-white">Setup Rules &amp; Alert Risk Settings</h2>
+              <p class="text-xs text-slate-400">5m Wick Sweep (closes back inside) → 1m Body-Close CHoCH → 50% Limit &amp; Tap Alert</p>
+            </div>
+            <label class="inline-flex items-center gap-2 text-sm font-medium text-emerald-300 cursor-pointer">
+              <input type="checkbox" id="cfgEnabled" checked class="rounded" />
+              Scanner Active
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <label class="block space-y-1">
+              <span class="text-slate-300">5m Pivot Lookback (L/R bars)</span>
+              <input type="number" id="cfgHtfPivot" value="3" min="1" max="15" class="w-full rounded-lg px-3 py-2 text-sm" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-slate-300">1m Swing Lookback (L/R bars)</span>
+              <input type="number" id="cfgLtfPivot" value="2" min="1" max="10" class="w-full rounded-lg px-3 py-2 text-sm" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-slate-300">Max 1m Bars Wait for CHoCH</span>
+              <input type="number" id="cfgMaxChoch" value="30" min="5" max="120" class="w-full rounded-lg px-3 py-2 text-sm" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-slate-300">Max 1m Bars Wait for 50% Tap</span>
+              <input type="number" id="cfgMaxEntry" value="45" min="5" max="240" class="w-full rounded-lg px-3 py-2 text-sm" />
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-800">
+            <label class="block space-y-1">
+              <span class="text-slate-300">Alert Risk Amount ($/trade)</span>
+              <input type="number" id="cfgRiskUsd" value="100" min="0" step="1" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-slate-300">Gold $ per 1.00 Move (1.00 Lot)</span>
+              <input type="number" id="cfgXauContract" value="100" min="0.01" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-slate-300">NAS100 $ per 1.00 Pt (1.00 Lot)</span>
+              <input type="number" id="cfgNasContract" value="1" min="0.01" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-5 text-sm">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="symXau" checked class="rounded" /> Gold (FX:XAUUSD)
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="symNas" checked class="rounded" /> Nasdaq 100 (FX:NAS100)
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="cfgLongs" checked class="rounded" /> Longs
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="cfgShorts" checked class="rounded" /> Shorts
+            </label>
+          </div>
+        </div>
+
+        <!-- 4 Alert Channels -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="glass rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold text-white">1. Telegram Bot</h3>
+              <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input type="checkbox" id="tgEnabled" class="rounded" /> Enable
+              </label>
+            </div>
+            <p class="text-xs text-slate-400">Message <span class="mono text-slate-200">@BotFather</span> → <span class="mono">/newbot</span> for token. Get Chat ID via <span class="mono">@userinfobot</span> (and press Start on your bot).</p>
+            <input type="text" id="tgToken" placeholder="Bot Token (e.g. 123456:ABC-DEF...)" class="w-full rounded-lg px-3 py-2 text-sm" />
+            <input type="text" id="tgChatId" placeholder="Chat ID (e.g. 987654321)" class="w-full rounded-lg px-3 py-2 text-sm" />
+          </div>
+
+          <div class="glass rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold text-white">2. Discord Webhook</h3>
+              <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input type="checkbox" id="dcEnabled" class="rounded" /> Enable
+              </label>
+            </div>
+            <p class="text-xs text-slate-400">In Discord: Channel Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL.</p>
+            <input type="url" id="dcWebhook" placeholder="https://discord.com/api/webhooks/..." class="w-full rounded-lg px-3 py-2 text-sm" />
+          </div>
+
+          <div class="glass rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold text-white">3. Mobile App Push (ntfy)</h3>
+              <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input type="checkbox" id="ntfyEnabled" class="rounded" /> Enable
+              </label>
+            </div>
+            <p class="text-xs text-slate-400">Install the free <strong>ntfy</strong> app (iOS / Android), tap <strong>+</strong>, and subscribe to your private topic name below (no account needed).</p>
+            <input type="text" id="ntfyTopic" placeholder="Unique topic (e.g. fxcm-gold-nas100-7392)" class="w-full rounded-lg px-3 py-2 text-sm" />
+            <input type="url" id="ntfyServer" value="https://ntfy.sh" class="w-full rounded-lg px-3 py-2 text-sm" />
+          </div>
+
+          <div class="glass rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold text-white">4. Email Alerts</h3>
+              <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input type="checkbox" id="emailEnabled" class="rounded" /> Enable
+              </label>
+            </div>
+            <p class="text-xs text-slate-400">Enter your recipient email plus either a free <strong>Resend API key</strong> (resend.com) OR your <strong>Gmail address + App Password</strong>.</p>
+            <input type="email" id="emailTo" placeholder="Alert Recipient Email (you@gmail.com)" class="w-full rounded-lg px-3 py-2 text-sm" />
+            <input type="password" id="resendKey" placeholder="Resend API Key (optional, re_...)" class="w-full rounded-lg px-3 py-2 text-sm" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="smtpUser" placeholder="Gmail / SMTP User" class="w-full rounded-lg px-3 py-2 text-sm" />
+              <input type="password" id="smtpPass" placeholder="Gmail App Password" class="w-full rounded-lg px-3 py-2 text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Save settings, test all 4 alert channels, and copy the Environment Variables block below for permanent Render/Koyeb hosting.</div>
+          <div class="flex gap-2.5">
+            <button type="button" id="testAlertBtn" class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-sm font-semibold transition">
+              Send Test Alert
+            </button>
+            <button type="submit" class="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition">
+              Save Settings
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- TAB 3: 24/7 AUTOMATION -->
+    <section id="tab-automation" class="tab-panel hidden space-y-4">
+      <div class="glass rounded-2xl p-6 space-y-4">
+        <h2 class="text-lg font-bold text-white">Run 24/7 for $0 on Render / Koyeb + cron-job.org</h2>
+        <p class="text-sm text-slate-300">
+          Free cloud hosts like <strong>Render</strong> or <strong>Koyeb</strong> can sleep if idle—but pointing <a href="https://cron-job.org" target="_blank" rel="noopener noreferrer" class="text-amber-400 underline">cron-job.org</a> at your private 1-minute Scan URL keeps your scanner awake and checking FXCM every minute around the clock for $0.
+        </p>
+
+        <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Your Personal 1-Minute Scan URL</span>
+            <button id="copyCronUrlBtn" class="text-xs px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold">Copy URL</button>
+          </div>
+          <div id="cronUrlBox" class="mono text-xs text-emerald-300 break-all bg-slate-950 p-3 rounded-lg border border-slate-800">
+            Loading...
+          </div>
+        </div>
+
+        <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Render / Koyeb Environment Variables Export</span>
+            <button id="copyEnvBtn" class="text-xs px-3 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-semibold">Copy .env Block</button>
+          </div>
+          <pre id="envExportBox" class="mono text-xs text-slate-300 overflow-x-auto bg-slate-950 p-3 rounded-lg border border-slate-800"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: TRADINGVIEW PINE SCRIPT -->
+    <section id="tab-pinescript" class="tab-panel hidden space-y-4">
+      <div class="glass rounded-2xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">TradingView Pine Script v6 (Free Plan Compatible)</h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Add this to your <strong>1m FX:XAUUSD</strong> or <strong>FX:NAS100</strong> chart in TradingView to draw 5m sweeps, 1m CHoCH lines, 50% entry boxes, and exact Lot Size labels visually.
+            </p>
+          </div>
+          <button id="copyPineBtn" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition">
+            Copy Pine Script
+          </button>
+        </div>
+        <pre id="pineCodeBox" class="mono text-xs bg-slate-950 text-slate-200 p-4 rounded-xl border border-slate-800 overflow-x-auto max-h-[460px]">Loading Pine Script...</pre>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    let dashboardPin = sessionStorage.getItem('sweeppulse_pin') || '';
+    let currentConfig = null;
+
+    const toastBanner = document.getElementById('toastBanner');
+    function showToast(msg, kind = 'info') {
+      const styles = {
+        info: 'bg-sky-500/15 border-sky-500/40 text-sky-200',
+        success: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200',
+        error: 'bg-rose-500/15 border-rose-500/40 text-rose-200',
+      };
+      toastBanner.className = `rounded-xl p-3.5 text-sm font-medium border ${styles[kind] || styles.info}`;
+      toastBanner.textContent = msg;
+      toastBanner.classList.remove('hidden');
+    }
+
+    function apiHeaders(extra = {}) {
+      const h = { ...extra };
+      if (dashboardPin) h['x-dashboard-pin'] = dashboardPin;
+      return h;
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          b.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800';
+        });
+        btn.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-slate-950';
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+        document.getElementById(`tab-${target}`).classList.remove('hidden');
+      });
+    });
+
+    // Pine Script loader
+    fetch('/api/pinescript').then((r) => r.text()).then((code) => {
+      document.getElementById('pineCodeBox').textContent = code;
+    });
+    document.getElementById('copyPineBtn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(document.getElementById('pineCodeBox').textContent);
+      showToast('Pine Script copied! Paste into TradingView -> Pine Editor -> Add to chart.', 'success');
+    });
+
+    // =========================================================================
+    // LOT SIZE & RISK CALCULATOR
+    // =========================================================================
+    const calcSymbol = document.getElementById('calcSymbol');
+    const calcPreset = document.getElementById('calcPreset');
+    const calcPointValue = document.getElementById('calcPointValue');
+    const calcRiskUsd = document.getElementById('calcRiskUsd');
+    const calcSlMode = document.getElementById('calcSlMode');
+    const calcSlDistance = document.getElementById('calcSlDistance');
+    const calcEntryPrice = document.getElementById('calcEntryPrice');
+    const calcSlPrice = document.getElementById('calcSlPrice');
+    const calcBalance = document.getElementById('calcBalance');
+    const calcRiskPct = document.getElementById('calcRiskPct');
+
+    function recalcLots() {
+      const sym = calcSymbol.value;
+      const dec = 2;
+      const risk = Number(calcRiskUsd.value);
+      const pv = Number(calcPointValue.value);
+      const mode = calcSlMode.value;
+
+      let dist = 0;
+      let entry = Number(calcEntryPrice.value);
+      let sl = Number(calcSlPrice.value);
+      if (mode === 'prices') {
+        dist = Number.isFinite(entry) && Number.isFinite(sl) ? Math.abs(entry - sl) : 0;
+      } else {
+        dist = Math.abs(Number(calcSlDistance.value));
+      }
+
+      const outLots = document.getElementById('calcOutLots');
+      const outRaw = document.getElementById('calcOutRaw');
+      const outRisk = document.getElementById('calcOutRisk');
+      const outPips = document.getElementById('calcOutPips');
+      const outTp2 = document.getElementById('calcOutTp2');
+      const outTp3 = document.getElementById('calcOutTp3');
+
+      if (!Number.isFinite(risk) || risk <= 0 || !Number.isFinite(dist) || dist <= 0 || !Number.isFinite(pv) || pv <= 0) {
+        outLots.textContent = '--';
+        outRaw.textContent = 'Enter valid risk & SL size';
+        outRisk.textContent = '--';
+        outPips.textContent = 'SL: --';
+        outTp2.textContent = '--';
+        outTp3.textContent = '--';
+        return;
+      }
+
+      const raw = risk / (dist * pv);
+      const floored = Math.floor(raw / 0.01 + 1e-9) * 0.01;
+      const lots = Number(floored.toFixed(2));
+      const actualRisk = Number((lots * dist * pv).toFixed(2));
+      const pips = sym === 'XAUUSD' ? Math.round(dist * 100) : Number(dist.toFixed(1));
+
+      outLots.textContent = lots.toFixed(2);
+      outRaw.textContent = `Raw: ${raw.toFixed(4)} lots`;
+      outRisk.textContent = `$${actualRisk.toFixed(2)}`;
+      outPips.textContent = `SL: ${dist.toFixed(dec)} (${pips} ${sym === 'XAUUSD' ? 'pips' : 'pts'})`;
+
+      if (mode === 'prices' && entry > 0 && sl > 0 && entry !== sl) {
+        const dir = entry > sl ? 1 : -1;
+        outTp2.textContent = (entry + dir * dist * 2).toFixed(dec);
+        outTp3.textContent = (entry + dir * dist * 3).toFixed(dec);
+      } else {
+        outTp2.textContent = '--';
+        outTp3.textContent = '--';
+      }
+    }
+
+    calcPreset.addEventListener('change', () => {
+      const v = calcPreset.value;
+      if (v === '100') calcPointValue.value = '100';
+      else if (v === '1_xau' || v === '1_nas') calcPointValue.value = '1';
+      else if (v === '10') calcPointValue.value = '10';
+      else if (v === '0.1') calcPointValue.value = '0.1';
+      else if (v === '20') calcPointValue.value = '20';
+      recalcLots();
+    });
+
+    calcSymbol.addEventListener('change', () => {
+      if (calcSymbol.value === 'XAUUSD') {
+        calcPreset.value = '100';
+        calcPointValue.value = String(currentConfig?.xauContractValue || 100);
+        if (calcSlMode.value === 'distance' && calcSlDistance.value === '25') calcSlDistance.value = '3.50';
+      } else {
+        calcPreset.value = '1_nas';
+        calcPointValue.value = String(currentConfig?.nasContractValue || 1);
+        if (calcSlMode.value === 'distance' && Number(calcSlDistance.value) === 3.5) calcSlDistance.value = '25.0';
+      }
+      recalcLots();
+    });
+
+    calcSlMode.addEventListener('change', () => {
+      const isPrices = calcSlMode.value === 'prices';
+      document.getElementById('calcDistWrap').classList.toggle('hidden', isPrices);
+      document.getElementById('calcEntryWrap').classList.toggle('hidden', !isPrices);
+      document.getElementById('calcSlPriceWrap').classList.toggle('hidden', !isPrices);
+      recalcLots();
+    });
+
+    function syncRiskFromBalancePct() {
+      const bal = Number(calcBalance.value);
+      const pct = Number(calcRiskPct.value);
+      if (bal > 0 && pct > 0) {
+        calcRiskUsd.value = ((bal * pct) / 100).toFixed(2);
+        recalcLots();
+      }
+    }
+    calcBalance.addEventListener('input', syncRiskFromBalancePct);
+    calcRiskPct.addEventListener('input', syncRiskFromBalancePct);
+
+    [calcPointValue, calcRiskUsd, calcSlDistance, calcEntryPrice, calcSlPrice].forEach((el) => {
+      el.addEventListener('input', recalcLots);
+    });
+
+    function fillCalculator(symbol, entry, sl) {
+      calcSymbol.value = symbol === 'NAS100' ? 'NAS100' : 'XAUUSD';
+      calcSymbol.dispatchEvent(new Event('change'));
+      calcSlMode.value = 'prices';
+      calcSlMode.dispatchEvent(new Event('change'));
+      calcEntryPrice.value = Number(entry).toFixed(2);
+      calcSlPrice.value = Number(sl).toFixed(2);
+      recalcLots();
+      document.getElementById('lotCalcCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    recalcLots();
+
+    // =========================================================================
+    // CONFIG & STATE MANAGEMENT
+    // =========================================================================
+    function updateCronAndEnvDisplay(cfg) {
+      const box = document.getElementById('cronUrlBox');
+      if (cfg?.cronToken && cfg.cronToken !== '********') {
+        box.textContent = `${window.location.origin}/api/scan?token=${encodeURIComponent(cfg.cronToken)}`;
+      } else {
+        box.textContent = `${window.location.origin}/api/scan?token=<YOUR_SCAN_SECRET>`;
+      }
+
+      const ch = cfg?.channels || {};
+      const lines = [
+        `SCAN_SECRET=${cfg?.cronToken || 'replace-with-random-secret'}`,
+        `SCANNER_ENABLED=${cfg?.enabled !== false}`,
+        `SYMBOLS=${(cfg?.symbols || ['XAUUSD', 'NAS100']).join(',')}`,
+        `RISK_USD=${cfg?.riskUsd ?? 100}`,
+        `XAU_CONTRACT_VALUE=${cfg?.xauContractValue ?? 100}`,
+        `NAS_CONTRACT_VALUE=${cfg?.nasContractValue ?? 1}`,
+        `TELEGRAM_ENABLED=${Boolean(ch.telegramEnabled)}`,
+        `TELEGRAM_BOT_TOKEN=${ch.telegramBotToken || ''}`,
+        `TELEGRAM_CHAT_ID=${ch.telegramChatId || ''}`,
+        `DISCORD_ENABLED=${Boolean(ch.discordEnabled)}`,
+        `DISCORD_WEBHOOK_URL=${ch.discordWebhookUrl || ''}`,
+        `NTFY_ENABLED=${Boolean(ch.ntfyEnabled)}`,
+        `NTFY_TOPIC=${ch.ntfyTopic || ''}`,
+        `NTFY_SERVER=${ch.ntfyServer || 'https://ntfy.sh'}`,
+        `EMAIL_ENABLED=${Boolean(ch.emailEnabled)}`,
+        `EMAIL_TO=${ch.emailTo || ''}`,
+        `RESEND_API_KEY=${ch.resendApiKey || ''}`,
+        `SMTP_USER=${ch.smtpUser || ''}`,
+        `SMTP_PASS=${ch.smtpPass || ''}`,
+      ];
+      document.getElementById('envExportBox').textContent = lines.join('\n');
+    }
+
+    function fillConfigForm(cfg) {
+      document.getElementById('cfgEnabled').checked = cfg.enabled !== false;
+      document.getElementById('cfgHtfPivot').value = cfg.htfPivotLen ?? 3;
+      document.getElementById('cfgLtfPivot').value = cfg.ltfPivotLen ?? 2;
+      document.getElementById('cfgMaxChoch').value = cfg.maxChochWaitBars ?? 30;
+      document.getElementById('cfgMaxEntry').value = cfg.maxEntryWaitBars ?? 45;
+      document.getElementById('cfgRiskUsd').value = cfg.riskUsd ?? 100;
+      document.getElementById('cfgXauContract').value = cfg.xauContractValue ?? 100;
+      document.getElementById('cfgNasContract').value = cfg.nasContractValue ?? 1;
+      calcRiskUsd.value = cfg.riskUsd ?? 100;
+
+      const syms = cfg.symbols || ['XAUUSD', 'NAS100'];
+      document.getElementById('symXau').checked = syms.includes('XAUUSD');
+      document.getElementById('symNas').checked = syms.includes('NAS100');
+      document.getElementById('cfgLongs').checked = cfg.allowLongs !== false;
+      document.getElementById('cfgShorts').checked = cfg.allowShorts !== false;
+
+      const ch = cfg.channels || {};
+      document.getElementById('tgEnabled').checked = Boolean(ch.telegramEnabled);
+      document.getElementById('tgToken').value = ch.telegramBotToken || '';
+      document.getElementById('tgChatId').value = ch.telegramChatId || '';
+      document.getElementById('dcEnabled').checked = Boolean(ch.discordEnabled);
+      document.getElementById('dcWebhook').value = ch.discordWebhookUrl || '';
+      document.getElementById('ntfyEnabled').checked = Boolean(ch.ntfyEnabled);
+      document.getElementById('ntfyTopic').value = ch.ntfyTopic || '';
+      document.getElementById('ntfyServer').value = ch.ntfyServer || 'https://ntfy.sh';
+      document.getElementById('emailEnabled').checked = Boolean(ch.emailEnabled);
+      document.getElementById('emailTo').value = ch.emailTo || '';
+      document.getElementById('resendKey').value = ch.resendApiKey || '';
+      document.getElementById('smtpUser').value = ch.smtpUser || '';
+      document.getElementById('smtpPass').value = ch.smtpPass || '';
+
+      updateCronAndEnvDisplay(cfg);
+      recalcLots();
+    }
+
+    function readConfigForm() {
+      const symbols = [];
+      if (document.getElementById('symXau').checked) symbols.push('XAUUSD');
+      if (document.getElementById('symNas').checked) symbols.push('NAS100');
+      if (symbols.length === 0) symbols.push('XAUUSD');
+
+      return {
+        enabled: document.getElementById('cfgEnabled').checked,
+        symbols,
+        htfPivotLen: parseInt(document.getElementById('cfgHtfPivot').value || '3', 10),
+        ltfPivotLen: parseInt(document.getElementById('cfgLtfPivot').value || '2', 10),
+        maxChochWaitBars: parseInt(document.getElementById('cfgMaxChoch').value || '30', 10),
+        maxEntryWaitBars: parseInt(document.getElementById('cfgMaxEntry').value || '45', 10),
+        riskUsd: Number(document.getElementById('cfgRiskUsd').value || 0),
+        xauContractValue: Number(document.getElementById('cfgXauContract').value || 100),
+        nasContractValue: Number(document.getElementById('cfgNasContract').value || 1),
+        allowLongs: document.getElementById('cfgLongs').checked,
+        allowShorts: document.getElementById('cfgShorts').checked,
+        channels: {
+          telegramEnabled: document.getElementById('tgEnabled').checked,
+          telegramBotToken: document.getElementById('tgToken').value.trim(),
+          telegramChatId: document.getElementById('tgChatId').value.trim(),
+          discordEnabled: document.getElementById('dcEnabled').checked,
+          discordWebhookUrl: document.getElementById('dcWebhook').value.trim(),
+          ntfyEnabled: document.getElementById('ntfyEnabled').checked,
+          ntfyTopic: document.getElementById('ntfyTopic').value.trim(),
+          ntfyServer: document.getElementById('ntfyServer').value.trim() || 'https://ntfy.sh',
+          emailEnabled: document.getElementById('emailEnabled').checked,
+          emailTo: document.getElementById('emailTo').value.trim(),
+          resendApiKey: document.getElementById('resendKey').value.trim(),
+          smtpUser: document.getElementById('smtpUser').value.trim(),
+          smtpPass: document.getElementById('smtpPass').value.trim(),
+        },
+      };
+    }
+
+    function renderStates(docs) {
+      for (const s of docs) {
+        const card = document.querySelector(`[data-sym="${s.symbol}"]`);
+        if (!card) continue;
+        const dec = 2;
+        card.querySelector('.state-price').textContent = s.lastPrice != null ? Number(s.lastPrice).toFixed(dec) : '--';
+        const hi = s.active5mHigh != null ? Number(s.active5mHigh).toFixed(dec) : '--';
+        const lo = s.active5mLow != null ? Number(s.active5mLow).toFixed(dec) : '--';
+        card.querySelector('.state-pools').textContent = `${hi} / ${lo}`;
+        card.querySelector('.state-status').textContent = s.statusLabel || 'Scanning';
+        const parts = [];
+        let activeEntry = null;
+        let activeSl = null;
+        if (s.bullWait50) {
+          parts.push(`Long 50%: ${Number(s.bullEntry50).toFixed(dec)} (SL ${Number(s.bullStop50).toFixed(dec)})`);
+          activeEntry = s.bullEntry50; activeSl = s.bullStop50;
+        }
+        if (s.bearWait50) {
+          parts.push(`Short 50%: ${Number(s.bearEntry50).toFixed(dec)} (SL ${Number(s.bearStop50).toFixed(dec)})`);
+          if (activeEntry == null) { activeEntry = s.bearEntry50; activeSl = s.bearStop50; }
+        }
+        if (s.updatedAt) parts.push(`Updated ${new Date(s.updatedAt).toLocaleTimeString()}`);
+        card.querySelector('.state-levels').textContent = parts.join(' • ');
+
+        const calcBtn = card.querySelector('.calc-fill-btn');
+        if (activeEntry != null && activeSl != null) {
+          calcBtn.classList.remove('hidden');
+          calcBtn.onclick = () => fillCalculator(s.symbol, activeEntry, activeSl);
+        } else {
+          calcBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    function renderAlerts(alerts) {
+      const el = document.getElementById('alertsList');
+      if (!alerts.length) {
+        el.innerHTML = '<div class="text-slate-400">No alerts recorded yet.</div>';
+        return;
+      }
+      el.innerHTML = alerts.map((a, idx) => {
+        const badgeColor = a.direction === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300';
+        const lotInfo = a.suggestedLots != null ? ` • Lots: ${Number(a.suggestedLots).toFixed(2)}` : '';
+        const deliverySummary = a.delivery
+          ? Object.entries(a.delivery).map(([k, v]) => `${k}: ${v}`).join(' | ')
+          : '';
+        return `
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs px-2 py-0.5 rounded font-semibold ${badgeColor}">${a.symbol} ${a.direction}</span>
+                <span class="font-semibold text-white">${a.eventType}</span>
+                <span class="mono text-amber-300 font-bold">50%: ${Number(a.entry50).toFixed(2)}</span>
+                <span class="mono text-emerald-300 text-xs">${lotInfo}</span>
+              </div>
+              <div class="text-xs text-slate-400 mt-1">MSS: ${Number(a.mssLine).toFixed(2)} • SL: ${Number(a.sweepExtreme).toFixed(2)} • ${deliverySummary}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" data-alert-idx="${idx}" class="alert-calc-btn text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700">Calc Lot</button>
+              <div class="text-xs text-slate-500">${new Date(a.createdAt).toLocaleString()}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      el.querySelectorAll('.alert-calc-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const a = alerts[Number(btn.dataset.alertIdx)];
+          if (a) fillCalculator(a.symbol, a.entry50, a.sweepExtreme);
+        });
+      });
+    }
+
+    async function refreshState() {
+      const res = await fetch('/api/state', { headers: apiHeaders() });
+      const data = await res.json();
+      if (data.requiresPin && !data.unlocked) {
+        document.getElementById('pinControls').classList.remove('hidden');
+      } else {
+        document.getElementById('pinControls').classList.add('hidden');
+      }
+      currentConfig = data.config;
+      fillConfigForm(data.config);
+      renderStates(data.scannerStates || []);
+      renderAlerts(data.alerts || []);
+    }
+
+    document.getElementById('unlockPinBtn').addEventListener('click', async () => {
+      dashboardPin = document.getElementById('pinInput').value.trim();
+      sessionStorage.setItem('sweeppulse_pin', dashboardPin);
+      await refreshState();
+      showToast('Dashboard PIN updated.', 'info');
+    });
+
+    document.getElementById('copyCronUrlBtn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(document.getElementById('cronUrlBox').textContent.trim());
+      showToast('1-minute Scan URL copied!', 'success');
+    });
+
+    document.getElementById('copyEnvBtn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(document.getElementById('envExportBox').textContent.trim());
+      showToast('.env block copied! Paste into Render / Koyeb Environment Variables.', 'success');
+    });
+
+    async function saveConfig() {
+      const payload = readConfigForm();
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: apiHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Failed to save settings', 'error');
+        return false;
+      }
+      currentConfig = data.config;
+      updateCronAndEnvDisplay(currentConfig);
+      calcRiskUsd.value = currentConfig.riskUsd ?? 100;
+      recalcLots();
+      showToast('Settings saved! Copy the .env block in the 24/7 tab to persist across cloud restarts.', 'success');
+      return true;
+    }
+
+    document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await saveConfig();
+    });
+
+    document.getElementById('testAlertBtn').addEventListener('click', async () => {
+      if (!(await saveConfig())) return;
+      showToast('Dispatching test alert with Lot Size to enabled channels...', 'info');
+      const res = await fetch('/api/test-alert', {
+        method: 'POST',
+        headers: apiHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ symbol: 'XAUUSD' }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(`Test failed: ${data.error}`, 'error');
+      const summary = Object.entries(data.delivery || {}).map(([k, v]) => `${k}: ${v}`).join(' | ');
+      showToast(`Test dispatched → ${summary}`, 'success');
+      await refreshState();
+    });
+
+    async function triggerLiveScan() {
+      const btn = document.getElementById('scanNowBtn');
+      btn.disabled = true;
+      btn.textContent = 'Scanning FXCM...';
+      try {
+        const res = await fetch('/api/scan-now', { method: 'POST', headers: apiHeaders() });
+        const data = await res.json();
+        if (!res.ok) return showToast(data.error || 'Scan failed', 'error');
+        const msg = (data.results || []).map((r) =>
+          r.ok ? `${r.symbol}: ${r.lastPrice} (${r.statusLabel})` : `${r.symbol}: ${r.error}`
+        ).join(' • ');
+        showToast(`Scan complete (${new Date().toLocaleTimeString()}): ${msg}`, 'success');
+        await refreshState();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Scan Now';
+      }
+    }
+
+    document.getElementById('scanNowBtn').addEventListener('click', triggerLiveScan);
+
+    let pollTimer = null;
+    document.getElementById('liveAutoPoll').addEventListener('change', (e) => {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (e.target.checked) {
+        triggerLiveScan();
+        pollTimer = setInterval(triggerLiveScan, 60000);
+      }
+    });
+
+    refreshState();
+  </script>
+</body>
+</html>

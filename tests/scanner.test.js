@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { evaluateSetup } from '../lib/scanner.js';
+import { calculateLotSize } from '../lib/lotCalculator.js';
+
+function makeBars(startSec, stepSec, prices) {
+  return prices.map(([open, high, low, close], i) => ({
+    time: startSec + i * stepSec,
+    open,
+    high,
+    low,
+    close,
+    volume: 100,
+  }));
+}
+
+// Build synthetic 5m bars (pivotLen=1 so 3 bars needed for a pivot):
+// Bar 0..2: pivot low at bar 1 (low = 100)
+// Bar 3..4: move up
+// Bar 5 (t=1500, closes at 1800): sweeps 100 with low=98, closes back inside at 101!
+const t0 = 1700000100; // aligned
+const bars5m = makeBars(t0, 300, [
+  [105, 106, 102, 103],
+  [103, 104, 100, 102], // t0+300: 5m pivot low = 100
+  [102, 105, 101, 104], // t0+600: confirms pivot low 100
+  [104, 107, 103, 106],
+  [106, 106, 101, 102],
+  [102, 103, 98, 101.5], // t0+1500 (closes at t0+1800): SWEEP low=98, close=101.5 > 100!
+  [101.5, 104, 101, 103], // live bar (open at t0+1800)
+]);
+
+// Build 1m bars matching up to t0+2400:
+// Needs a 1m pivot high before sweep close (t0+1800), then a 1m close above that pivot high,
+// then a pullback to 50% = (98 + mssHigh)/2
+const bars1m = [];
+for (let t = t0; t <= t0 + 2100; t += 60) {
+  let o = 103, h = 103.5, l = 102.5, c = 103;
+  if (t === t0 + 1560) { o = 102; h = 102.5; l = 101.5; c = 102; }
+  if (t === t0 + 1620) { o = 102; h = 104.0; l = 101.8; c = 103; } // 1m pivot high = 104.0
+  if (t === t0 + 1680) { o = 103; h = 103.2; l = 99.0; c = 99.5; }
+  if (t === t0 + 1740) { o = 99.5; h = 102.0; l = 98.0; c = 101.5; } // confirms 1m pivot high 104.0 before sweep close at t0+1800
+  if (t === t0 + 1800) { o = 101.5; h = 103.5; l = 101.0; c = 103.0; }
+  if (t === t0 + 1860) { o = 103.0; h = 105.5; l = 102.8; c = 105.0; } // 1m CHoCH body close 105 > 104.0! -> 50% = (98+104)/2 = 101.0
+  if (t === t0 + 1920) { o = 105.0; h = 105.2; l = 100.8; c = 102.0; } // pulls back to 100.8 <= 101.0!
+  bars1m.push({ time: t, open: o, high: h, low: l, close: c, volume: 50 });
+}
+
+// Step 1: Initial scan up to t0+1800 (just after sweep, before CHoCH)
+const initRes = evaluateSetup({
+  symbol: 'XAUUSD',
+  bars1m: bars1m.filter((b) => b.time <= t0 + 1800),
+  bars5m: bars5m.slice(0, 6),
+  prevState: null,
+  settings: { htfPivotLen: 1, ltfPivotLen: 1 },
+  nowSec: t0 + 1860,
+});
+assert.equal(initRes.events.length, 0, 'Initial baseline scan should not emit past alerts');
+assert.equal(initRes.nextState.bullWaitChoch, true, 'Should be armed waiting for 1m CHoCH');
+assert.equal(initRes.nextState.bullSweepLow, 98, 'Sweep low should be 98');
+assert.equal(initRes.nextState.bullMssLine, 104, 'MSS line should be 104');
+
+// Step 2: Next scan at t0+1920 (CHoCH bar at t0+1860 just closed)
+const chochRes = evaluateSetup({
+  symbol: 'XAUUSD',
+  bars1m: bars1m.filter((b) => b.time <= t0 + 1860),
+  bars5m,
+  prevState: initRes.nextState,
+  settings: { htfPivotLen: 1, ltfPivotLen: 1 },
+  nowSec: t0 + 1920,
+});
+assert.equal(chochRes.events.length, 1, 'Should emit CHOCH_CONFIRMED');
+assert.equal(chochRes.events[0].eventType, 'CHOCH_CONFIRMED');
+assert.equal(chochRes.events[0].entry50, 101, '50% entry should be (98+104)/2 = 101');
+assert.equal(chochRes.nextState.bullWait50, true);
+
+// Step 3: Next scan at t0+1980 (taps 50% at 100.8 <= 101.0)
+const tapRes = evaluateSetup({
+  symbol: 'XAUUSD',
+  bars1m: bars1m.filter((b) => b.time <= t0 + 1980),
+  bars5m,
+  prevState: chochRes.nextState,
+  settings: { htfPivotLen: 1, ltfPivotLen: 1 },
+  nowSec: t0 + 1980,
+});
+assert.equal(tapRes.events.length, 1, 'Should emit ENTRY_50_TAPPED');
+assert.equal(tapRes.events[0].eventType, 'ENTRY_50_TAPPED');
+assert.equal(tapRes.nextState.bullWait50, false, 'Should disarm after tap so no duplicates');
+
+// Step 4: Lot size calculator tests
+const goldCalc = calculateLotSize({ riskUsd: 100, slDistance: 3.5, usdPerPointPerLot: 100 });
+assert.equal(goldCalc.lots, 0.28, 'Gold $100 risk with $3.50 SL at $100/pt should floor to 0.28 lots');
+assert.equal(goldCalc.actualRiskUsd, 98, 'Actual risk at 0.28 lots should be $98.00');
+
+const nasCalc = calculateLotSize({ riskUsd: 150, slDistance: 25, usdPerPointPerLot: 1 });
+assert.equal(nasCalc.lots, 6, 'NAS100 $150 risk with 25pt SL at $1/pt should be 6.00 lots');
+
+console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');
