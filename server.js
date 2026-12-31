@@ -298,7 +298,7 @@ app.post('/api/config', (req, res) => {
     requireSweepCandleClose: incoming.requireSweepCandleClose !== undefined ? Boolean(incoming.requireSweepCandleClose) : prev.requireSweepCandleClose,
     minSlAtrMult: Math.max(0, Math.min(5, Number(incoming.minSlAtrMult ?? prev.minSlAtrMult ?? 1.0))),
     beTriggerR: Math.max(0, Math.min(5, Number(incoming.beTriggerR ?? prev.beTriggerR ?? 1.5))),
-    targetRR: Math.max(0.5, Math.min(10, Number(incoming.targetRR ?? prev.targetRR ?? 5.0))),
+    targetRR: Math.max(0.5, Math.min(50, Number(incoming.targetRR ?? prev.targetRR ?? 5.0))),
     twelveDataApiKey: keepIfMasked(incoming.twelveDataApiKey, prev.twelveDataApiKey),
     riskUsd: Math.max(0, Number(incoming.riskUsd ?? prev.riskUsd ?? 100)),
     xauContractValue: Math.max(0.01, Number(incoming.xauContractValue ?? prev.xauContractValue ?? 100)),
