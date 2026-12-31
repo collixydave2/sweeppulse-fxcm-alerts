@@ -19,10 +19,15 @@ targetRR          = input.float(2.0, "Target Take-Profit (R:R Multiple)", minval
 allowLongs        = input.bool(true, "Enable Long Setups", group=grpSetup)
 allowShorts       = input.bool(true, "Enable Short Setups", group=grpSetup)
 
-grpRisk     = "Lot Size Calculator"
-riskUsd     = input.float(100.0, "Account Risk per Trade ($)", minval=1.0, step=10.0, group=grpRisk)
-usdPerPoint = input.float(100.0, "$ Value per 1.00 Price Move (1.00 Lot)", minval=0.01, step=1.0, tooltip="Standard MT4/MT5 Gold (100oz)=100 | FXCM Trading Station Gold (1oz)=1 | NAS100 (1 contract)=1, (10 contracts)=10, (FXCM micronized)=0.1", group=grpRisk)
-lotStep     = input.float(0.01, "Minimum Lot Step", minval=0.001, step=0.01, group=grpRisk)
+grpRisk          = "Lot Size Calculator"
+riskUsd          = input.float(100.0, "Account Risk per Trade ($)", minval=1.0, step=10.0, group=grpRisk)
+xauContractValue = input.float(100.0, "Gold $ per 1.00 Move (1.00 Lot)", minval=0.01, step=1.0, group=grpRisk)
+nasContractValue = input.float(10.0,  "NAS100 $ per 1.00 Pt (1.00 Lot)", minval=0.01, step=1.0, group=grpRisk)
+customPointVal   = input.float(0.0,   "Custom $ per 1.00 Move (0 = Auto Gold/NAS100)", minval=0.0, step=1.0, tooltip="Leave at 0 to automatically use $100/pt on Gold and $10/pt on NAS100. Enter a non-zero number to override.", group=grpRisk)
+lotStep          = input.float(0.01,  "Minimum Lot Step", minval=0.001, step=0.01, group=grpRisk)
+
+bool isNasTicker = str.contains(str.upper(syminfo.ticker), "NAS") or str.contains(str.upper(syminfo.ticker), "US100") or str.contains(str.upper(syminfo.ticker), "USTEC") or str.contains(str.upper(syminfo.ticker), "NQ")
+float usdPerPoint = customPointVal > 0 ? customPointVal : (isNasTicker ? nasContractValue : xauContractValue)
 
 grpVisual   = "Visuals & Historic Backtest"
 show5mPools    = input.bool(true, "Show Active 5m Liquidity Levels", group=grpVisual)

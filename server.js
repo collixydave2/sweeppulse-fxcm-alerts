@@ -42,7 +42,7 @@ function buildEnvConfig() {
     twelveDataApiKey: (process.env.TWELVE_DATA_API_KEY || '').trim(),
     riskUsd: Number(process.env.RISK_USD || 100),
     xauContractValue: Number(process.env.XAU_CONTRACT_VALUE || 100),
-    nasContractValue: Number(process.env.NAS_CONTRACT_VALUE || 1),
+    nasContractValue: Number(process.env.NAS_CONTRACT_VALUE || 10),
     channels: {
       telegramEnabled: parseBool(process.env.TELEGRAM_ENABLED, false),
       telegramBotToken: (process.env.TELEGRAM_BOT_TOKEN || '').trim(),
@@ -140,7 +140,7 @@ function getRiskConfig(config = {}) {
   return {
     riskUsd: Number(config.riskUsd || 0),
     xauContractValue: Number(config.xauContractValue || 100),
-    nasContractValue: Number(config.nasContractValue || 1),
+    nasContractValue: Number(config.nasContractValue || 10),
   };
 }
 
@@ -295,7 +295,7 @@ app.post('/api/config', (req, res) => {
     twelveDataApiKey: keepIfMasked(incoming.twelveDataApiKey, prev.twelveDataApiKey),
     riskUsd: Math.max(0, Number(incoming.riskUsd ?? prev.riskUsd ?? 100)),
     xauContractValue: Math.max(0.01, Number(incoming.xauContractValue ?? prev.xauContractValue ?? 100)),
-    nasContractValue: Math.max(0.01, Number(incoming.nasContractValue ?? prev.nasContractValue ?? 1)),
+    nasContractValue: Math.max(0.01, Number(incoming.nasContractValue ?? prev.nasContractValue ?? 10)),
     channels: {
       telegramEnabled: chIn.telegramEnabled !== undefined ? Boolean(chIn.telegramEnabled) : chPrev.telegramEnabled,
       telegramBotToken: keepIfMasked(chIn.telegramBotToken, chPrev.telegramBotToken),

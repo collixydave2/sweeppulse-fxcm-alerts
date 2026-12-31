@@ -273,7 +273,7 @@
             </label>
             <label class="block space-y-1">
               <span class="text-slate-300">NAS100 $ per 1.00 Pt (1.00 Lot)</span>
-              <input type="number" id="cfgNasContract" value="1" min="0.01" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+              <input type="number" id="cfgNasContract" value="10" min="0.01" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
             </label>
             <label class="block space-y-1">
               <span class="text-slate-300">Target Take-Profit (R:R Multiple)</span>
@@ -598,8 +598,9 @@
         calcPointValue.value = String(currentConfig?.xauContractValue || 100);
         if (calcSlMode.value === 'distance' && calcSlDistance.value === '25') calcSlDistance.value = '3.50';
       } else {
-        calcPreset.value = '1_nas';
-        calcPointValue.value = String(currentConfig?.nasContractValue || 1);
+        const nasVal = Number(currentConfig?.nasContractValue || 10);
+        calcPreset.value = nasVal === 1 ? '1_nas' : nasVal === 0.1 ? '0.1' : nasVal === 20 ? '20' : nasVal === 10 ? '10' : 'custom';
+        calcPointValue.value = String(nasVal);
         if (calcSlMode.value === 'distance' && Number(calcSlDistance.value) === 3.5) calcSlDistance.value = '25.0';
       }
       recalcLots();
@@ -696,7 +697,7 @@
         `TARGET_RR=${cfg?.targetRR ?? 2.0}`,
         `RISK_USD=${cfg?.riskUsd ?? 100}`,
         `XAU_CONTRACT_VALUE=${cfg?.xauContractValue ?? 100}`,
-        `NAS_CONTRACT_VALUE=${cfg?.nasContractValue ?? 1}`,
+        `NAS_CONTRACT_VALUE=${cfg?.nasContractValue ?? 10}`,
         `TELEGRAM_ENABLED=${Boolean(ch.telegramEnabled)}`,
         `TELEGRAM_BOT_TOKEN=${ch.telegramBotToken || ''}`,
         `TELEGRAM_CHAT_ID=${ch.telegramChatId || ''}`,
@@ -722,7 +723,7 @@
       document.getElementById('cfgMaxEntry').value = cfg.maxEntryWaitBars ?? 45;
       document.getElementById('cfgRiskUsd').value = cfg.riskUsd ?? 100;
       document.getElementById('cfgXauContract').value = cfg.xauContractValue ?? 100;
-      document.getElementById('cfgNasContract').value = cfg.nasContractValue ?? 1;
+      document.getElementById('cfgNasContract').value = cfg.nasContractValue ?? 10;
       document.getElementById('cfgTargetRR').value = cfg.targetRR ?? 2.0;
       if (!localStorage.getItem(LS_CALC_KEY)) {
         calcRiskUsd.value = cfg.riskUsd ?? 100;
@@ -770,7 +771,7 @@
         maxEntryWaitBars: parseInt(document.getElementById('cfgMaxEntry').value || '45', 10),
         riskUsd: Number(document.getElementById('cfgRiskUsd').value || 0),
         xauContractValue: Number(document.getElementById('cfgXauContract').value || 100),
-        nasContractValue: Number(document.getElementById('cfgNasContract').value || 1),
+        nasContractValue: Number(document.getElementById('cfgNasContract').value || 10),
         targetRR: Number(document.getElementById('cfgTargetRR').value || 2.0),
         allowLongs: document.getElementById('cfgLongs').checked,
         allowShorts: document.getElementById('cfgShorts').checked,
@@ -902,7 +903,7 @@
           ...localCfg,
           // Keep Render env overrides if user configured them in Render Environment
           riskUsd: data.config?.riskUsd && data.config.riskUsd !== 100 ? data.config.riskUsd : (localCfg.riskUsd ?? data.config?.riskUsd),
-          nasContractValue: data.config?.nasContractValue && data.config.nasContractValue !== 1 ? data.config.nasContractValue : (localCfg.nasContractValue ?? data.config?.nasContractValue),
+          nasContractValue: data.config?.nasContractValue && data.config.nasContractValue !== 10 ? data.config.nasContractValue : (localCfg.nasContractValue ?? data.config?.nasContractValue),
           cronToken: data.config?.cronToken || localCfg.cronToken,
           channels: mergedChannels,
         };
