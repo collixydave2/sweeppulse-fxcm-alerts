@@ -21,10 +21,10 @@
         <div class="flex items-center gap-2.5 flex-wrap">
           <span class="inline-flex h-3 w-3 rounded-full bg-emerald-400 animate-pulse"></span>
           <h1 class="text-xl font-bold tracking-tight text-white">SweepPulse Alert Terminal</h1>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">FXCM Feed • Dual Independent Pairs</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">FXCM Feed • 3 Independent Pairs</span>
         </div>
         <p class="text-sm text-slate-400 mt-1">
-          Monitors <strong class="text-slate-200">2 independent pairs</strong> 24/7 with their own personal Sweep / Intrabar timeframes, R:R targets, quality rules, and lot sizing.
+          Monitors <strong class="text-slate-200">3 independent pairs</strong> (Gold, Silver &amp; NAS100 or custom) 24/7 with their own personal Sweep / Intrabar timeframes, R:R targets, quality rules, and lot sizing.
         </p>
       </div>
       <div id="pinControls" class="hidden flex items-center gap-2">
@@ -65,7 +65,7 @@
       </div>
 
       <!-- Instrument Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="glass rounded-2xl p-5 space-y-3" data-pair-id="pair1">
           <div class="flex items-center justify-between gap-2">
             <div>
@@ -110,6 +110,38 @@
             <div class="flex items-center gap-2">
               <button type="button" class="calc-fill-btn hidden text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">Calc Lot</button>
               <a href="https://www.tradingview.com/chart/?symbol=FX%3AXAGUSD&interval=1" target="_blank" rel="noopener noreferrer"
+                 class="card-chart-link text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Chart ↗</a>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-slate-400">Live Price</div>
+              <div class="text-base font-bold text-white mono state-price">--</div>
+            </div>
+            <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-slate-400 state-pool-label">15m Pool (High / Low)</div>
+              <div class="text-sm font-semibold text-slate-200 mono state-pools">-- / --</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800 text-xs space-y-1">
+            <div class="text-slate-400">Setup Status</div>
+            <div class="text-sm font-medium text-emerald-300 state-status">Click "Run Scan Now" to pull live FXCM candles</div>
+            <div class="text-slate-400 state-levels"></div>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-5 space-y-3" data-pair-id="pair3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs uppercase tracking-wider text-purple-400 font-semibold card-slot-tag">Pair 3</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">15m / 3m (8R)</span>
+              </div>
+              <h3 class="text-lg font-bold text-white card-title">FX:NAS100</h3>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" class="calc-fill-btn hidden text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">Calc Lot</button>
+              <a href="https://www.tradingview.com/chart/?symbol=FX%3ANAS100&interval=3" target="_blank" rel="noopener noreferrer"
                  class="card-chart-link text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Chart ↗</a>
             </div>
           </div>
@@ -243,16 +275,21 @@
       <form id="settingsForm" class="space-y-6">
         <div class="glass rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 class="text-base font-semibold text-white">Independent Pair Setup Rules &amp; Timeframes</h2>
-            <p class="text-xs text-slate-400">Configure Pair 1 and Pair 2 independently with their own FXCM symbol, sweep/intrabar timeframes, R:R, lot spec, and quality filters.</p>
+            <h2 class="text-base font-semibold text-white">Independent 3-Pair Setup Rules &amp; Timeframes</h2>
+            <p class="text-xs text-slate-400">Configure Pair 1 (Gold 5m/1m), Pair 2 (Silver 15m/1m), and Pair 3 (NAS100 15m/3m) independently with their own FXCM symbol, timeframes, R:R, lot spec, and quality filters.</p>
           </div>
-          <label class="inline-flex items-center gap-2 text-sm font-medium text-emerald-300 cursor-pointer">
-            <input type="checkbox" id="cfgEnabled" checked class="rounded" />
-            Scanner Active
-          </label>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="resetDefaultPairsBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700">
+              Reset Pair Defaults
+            </button>
+            <label class="inline-flex items-center gap-2 text-sm font-medium text-emerald-300 cursor-pointer">
+              <input type="checkbox" id="cfgEnabled" checked class="rounded" />
+              Scanner Active
+            </label>
+          </div>
         </div>
 
-        <div id="pairCardsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+        <div id="pairCardsGrid" class="grid grid-cols-1 xl:grid-cols-3 gap-4"></div>
 
         <!-- 4 Alert Channels -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -309,11 +346,12 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3 glass rounded-2xl p-4">
-          <div class="text-xs text-slate-400">Save settings, test all 4 alert channels for either pair, and copy the Environment Variables block below for permanent Render/Koyeb hosting.</div>
+          <div class="text-xs text-slate-400">Save settings, test all 4 alert channels for any pair, and copy the Environment Variables block below for permanent Render/Koyeb hosting.</div>
           <div class="flex flex-wrap items-center gap-2.5">
             <select id="testPairSelect" class="rounded-lg px-2.5 py-2 text-xs">
               <option value="pair1">Test Pair 1</option>
               <option value="pair2">Test Pair 2</option>
+              <option value="pair3">Test Pair 3</option>
             </select>
             <button type="button" id="testAlertBtn" class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-sm font-semibold transition">
               Send Test Alert
@@ -629,7 +667,7 @@
     recalcLots();
 
     // =========================================================================
-    // INDEPENDENT PAIR 1 & PAIR 2 FORM BUILDER
+    // INDEPENDENT 3-PAIR FORM BUILDER
     // =========================================================================
     const PAIR_PRESETS = [
       { sym: 'XAUUSD', label: 'Gold (FX:XAUUSD)', pv: 100 },
@@ -642,28 +680,32 @@
       { sym: 'SPX500', label: 'S&P 500 (FX:SPX500)', pv: 10 },
     ];
 
+    const DEFAULT_PAIR_PRESETS_UI = [
+      { id: 'pair1', enabled: true, symbol: 'XAUUSD', htfMinutes: 5,  ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
+      { id: 'pair2', enabled: true, symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
+      { id: 'pair3', enabled: true, symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 8.0,  riskUsd: 100, pointValue: 10,  allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
+    ];
+
     function renderPairRuleCards() {
       const grid = document.getElementById('pairCardsGrid');
       const presetOptions = PAIR_PRESETS
         .map((p) => `<option value="${p.sym}">${p.label}</option>`)
         .join('') + `<option value="CUSTOM">Custom Symbol...</option>`;
 
-      grid.innerHTML = [0, 1].map((idx) => {
+      grid.innerHTML = [0, 1, 2].map((idx) => {
+        const preset = DEFAULT_PAIR_PRESETS_UI[idx];
         const badgeCls = idx === 0
           ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-          : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
-        const defSym = idx === 0 ? 'XAUUSD' : 'XAGUSD';
-        const defHtf = idx === 0 ? '5' : '15';
-        const defPv = '100';
+          : (idx === 1 ? 'bg-sky-500/15 text-sky-300 border-sky-500/30' : 'bg-purple-500/15 text-purple-300 border-purple-500/30');
         return `
           <div class="glass rounded-2xl p-5 space-y-4 border border-slate-700/70" data-pair-card="${idx}">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span class="text-xs px-2.5 py-0.5 rounded-full border font-semibold ${badgeCls}">Pair ${idx + 1}</span>
-                <span class="text-xs text-slate-400">Personal Timeframes &amp; Criteria</span>
+                <span class="text-xs text-slate-400">Personal Settings</span>
               </div>
               <div class="flex items-center gap-3">
-                ${idx === 1 ? `<button type="button" id="copyPair1To2Btn" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700">Copy Pair 1 Rules</button>` : ''}
+                ${idx > 0 ? `<button type="button" data-copy-p1="${idx}" class="copy-p1-btn text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700">Copy Pair 1 Rules</button>` : ''}
                 <label class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300 cursor-pointer">
                   <input type="checkbox" id="p${idx}_enabled" checked class="rounded" /> Active
                 </label>
@@ -679,22 +721,22 @@
               </label>
               <label class="block space-y-1">
                 <span class="text-slate-300">TradingView / FXCM Symbol</span>
-                <input type="text" id="p${idx}_symbol" value="${defSym}" placeholder="e.g. XAGUSD or FX:EURUSD" class="w-full rounded-lg px-3 py-2 text-sm mono uppercase" />
+                <input type="text" id="p${idx}_symbol" value="${preset.symbol}" placeholder="e.g. XAGUSD or FX:EURUSD" class="w-full rounded-lg px-3 py-2 text-sm mono uppercase" />
               </label>
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-800">
               <label class="block space-y-1">
                 <span class="text-slate-300">Sweep TF (min)</span>
-                <input type="number" id="p${idx}_htfMinutes" value="${defHtf}" min="1" max="240" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+                <input type="number" id="p${idx}_htfMinutes" value="${preset.htfMinutes}" min="1" max="240" class="w-full rounded-lg px-3 py-2 text-sm mono" />
               </label>
               <label class="block space-y-1">
                 <span class="text-slate-300">Intrabar (Min 1m)</span>
-                <input type="number" id="p${idx}_ltfMinutes" value="1" min="1" max="60" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+                <input type="number" id="p${idx}_ltfMinutes" value="${preset.ltfMinutes}" min="1" max="60" class="w-full rounded-lg px-3 py-2 text-sm mono" />
               </label>
               <label class="block space-y-1">
                 <span class="text-slate-300">Target TP (R:R)</span>
-                <input type="number" id="p${idx}_targetRR" value="10.0" min="0.5" max="50" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+                <input type="number" id="p${idx}_targetRR" value="${preset.targetRR}" min="0.5" max="50" step="0.5" class="w-full rounded-lg px-3 py-2 text-sm mono" />
               </label>
               <label class="block space-y-1">
                 <span class="text-slate-300">Sweep Pivot L/R</span>
@@ -729,7 +771,7 @@
               </label>
               <label class="block space-y-1">
                 <span class="text-slate-300">$ per 1.00 Move</span>
-                <input type="number" id="p${idx}_pointValue" value="${defPv}" min="0.01" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
+                <input type="number" id="p${idx}_pointValue" value="${preset.pointValue}" min="0.01" step="0.01" class="w-full rounded-lg px-3 py-2 text-sm mono" />
               </label>
               <label class="block space-y-1">
                 <span class="text-slate-300">Break-Even (+R)</span>
@@ -755,7 +797,7 @@
         `;
       }).join('');
 
-      [0, 1].forEach((idx) => {
+      [0, 1, 2].forEach((idx) => {
         const presetEl = document.getElementById(`p${idx}_preset`);
         const symEl = document.getElementById(`p${idx}_symbol`);
         const pvEl = document.getElementById(`p${idx}_pointValue`);
@@ -779,24 +821,24 @@
         });
       });
 
-      const copyBtn = document.getElementById('copyPair1To2Btn');
-      if (copyBtn) {
-        copyBtn.addEventListener('click', () => {
+      grid.querySelectorAll('.copy-p1-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetIdx = Number(btn.dataset.copyP1);
           const draft = readConfigForm();
           const p1 = draft.pairConfigs[0];
-          const p2 = draft.pairConfigs[1];
-          draft.pairConfigs[1] = {
+          const pT = draft.pairConfigs[targetIdx];
+          draft.pairConfigs[targetIdx] = {
             ...p1,
-            id: 'pair2',
-            enabled: p2.enabled,
-            symbol: p2.symbol,
-            pointValue: p2.pointValue,
+            id: pT.id,
+            enabled: pT.enabled,
+            symbol: pT.symbol,
+            pointValue: pT.pointValue,
           };
           fillConfigForm(draft);
           saveConfigLocal(draft);
-          showToast('Copied Pair 1 timeframes & criteria onto Pair 2 (kept Pair 2 symbol & lot spec).', 'info');
+          showToast(`Copied Pair 1 rules onto Pair ${targetIdx + 1} (kept its symbol & lot spec).`, 'info');
         });
-      }
+      });
     }
     renderPairRuleCards();
 
@@ -819,7 +861,7 @@
         if ([cfg.cronToken, ch.telegramBotToken, ch.discordWebhookUrl, ch.resendApiKey, ch.smtpPass].includes('********')) {
           return;
         }
-        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify(cfg));
+        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify({ ...cfg, schemaVersion: 3 }));
       } catch {}
     }
 
@@ -834,34 +876,23 @@
 
     function normalizePairListFromConfig(cfg) {
       if (Array.isArray(cfg?.pairConfigs) && cfg.pairConfigs.length >= 1) {
-        return [
-          cfg.pairConfigs[0],
-          cfg.pairConfigs[1] || { ...cfg.pairConfigs[0], id: 'pair2', enabled: false, symbol: 'XAGUSD', htfMinutes: 15, pointValue: 100 },
-        ];
+        return [0, 1, 2].map((idx) => cfg.pairConfigs[idx] || { ...DEFAULT_PAIR_PRESETS_UI[idx] });
       }
-      const syms = Array.isArray(cfg?.symbols) && cfg.symbols.length ? cfg.symbols : ['XAUUSD', 'XAGUSD'];
-      const mkPair = (idx, sym, enabled) => ({
-        id: idx === 0 ? 'pair1' : 'pair2',
-        enabled,
-        symbol: sym,
-        htfMinutes: idx === 1 && sym.includes('XAG') ? 15 : (cfg?.htfMinutes ?? (idx === 0 ? 5 : 15)),
-        ltfMinutes: cfg?.ltfMinutes ?? 1,
-        htfPivotLen: cfg?.htfPivotLen ?? 2,
-        htfPoolSize: cfg?.htfPoolSize ?? 6,
-        ltfPivotLen: cfg?.ltfPivotLen ?? 6,
-        maxChochWaitBars: cfg?.maxChochWaitBars ?? 30,
-        maxEntryWaitBars: cfg?.maxEntryWaitBars ?? 45,
-        allowLongs: cfg?.allowLongs !== false,
-        allowShorts: cfg?.allowShorts !== false,
-        singleActiveSetup: cfg?.singleActiveSetup !== false,
-        requireSweepCandleClose: cfg?.requireSweepCandleClose !== false,
-        minSlAtrMult: cfg?.minSlAtrMult ?? 1.0,
-        beTriggerR: cfg?.beTriggerR ?? 1.5,
-        targetRR: cfg?.targetRR ?? 10.0,
-        riskUsd: cfg?.riskUsd ?? 100,
-        pointValue: sym.includes('NAS') ? (cfg?.nasContractValue ?? 10) : (cfg?.xauContractValue ?? 100),
+      const syms = Array.isArray(cfg?.symbols) && cfg.symbols.length ? cfg.symbols : ['XAUUSD', 'XAGUSD', 'NAS100'];
+      return [0, 1, 2].map((idx) => {
+        const preset = DEFAULT_PAIR_PRESETS_UI[idx];
+        const sym = syms[idx] || preset.symbol;
+        return {
+          ...preset,
+          symbol: sym,
+          enabled: idx < syms.length || idx < 3,
+          htfMinutes: idx === 0 ? (cfg?.htfMinutes ?? preset.htfMinutes) : preset.htfMinutes,
+          ltfMinutes: idx === 0 ? (cfg?.ltfMinutes ?? preset.ltfMinutes) : preset.ltfMinutes,
+          targetRR: idx < 2 ? (cfg?.targetRR ?? preset.targetRR) : preset.targetRR,
+          riskUsd: cfg?.riskUsd ?? 100,
+          pointValue: sym.includes('NAS') ? (cfg?.nasContractValue ?? 10) : (cfg?.xauContractValue ?? 100),
+        };
       });
-      return [mkPair(0, syms[0] || 'XAUUSD', true), mkPair(1, syms[1] || 'XAGUSD', syms.length > 1)];
     }
 
     function formatTvSymbolDisplay(rawSym) {
@@ -872,24 +903,25 @@
     function updateMonitorCardHeaders(cfg) {
       const pairs = normalizePairListFromConfig(cfg);
       pairs.forEach((p, idx) => {
-        const pairId = p.id || (idx === 0 ? 'pair1' : 'pair2');
+        const pairId = p.id || `pair${idx + 1}`;
         const card = document.querySelector(`[data-pair-id="${pairId}"]`);
         if (!card) return;
         const tvSym = formatTvSymbolDisplay(p.symbol);
-        const htfM = p.htfMinutes ?? (idx === 0 ? 5 : 15);
-        const ltfM = p.ltfMinutes ?? 1;
+        const htfM = p.htfMinutes ?? DEFAULT_PAIR_PRESETS_UI[idx].htfMinutes;
+        const ltfM = p.ltfMinutes ?? DEFAULT_PAIR_PRESETS_UI[idx].ltfMinutes;
         card.classList.toggle('opacity-55', p.enabled === false);
         card.querySelector('.card-slot-tag').textContent = `Pair ${idx + 1}${p.enabled === false ? ' (Paused)' : ''}`;
         card.querySelector('.card-title').textContent = tvSym;
-        card.querySelector('.card-tf-badge').textContent = `${htfM}m / ${ltfM}m (${p.targetRR ?? 10}R)`;
+        card.querySelector('.card-tf-badge').textContent = `${htfM}m / ${ltfM}m (${p.targetRR ?? DEFAULT_PAIR_PRESETS_UI[idx].targetRR}R)`;
         card.querySelector('.state-pool-label').textContent = `${htfM}m Pool (High / Low)`;
         card.querySelector('.card-chart-link').href = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSym)}&interval=${ltfM}`;
       });
 
       const testSel = document.getElementById('testPairSelect');
-      if (testSel && testSel.options.length >= 2) {
-        testSel.options[0].textContent = `Test Pair 1 (${pairs[0].symbol} • ${pairs[0].htfMinutes}m/${pairs[0].ltfMinutes}m)`;
-        testSel.options[1].textContent = `Test Pair 2 (${pairs[1].symbol} • ${pairs[1].htfMinutes}m/${pairs[1].ltfMinutes}m)`;
+      if (testSel && testSel.options.length >= 3) {
+        pairs.forEach((p, idx) => {
+          testSel.options[idx].textContent = `Test Pair ${idx + 1} (${p.symbol} • ${p.htfMinutes}m/${p.ltfMinutes}m)`;
+        });
       }
     }
 
@@ -946,19 +978,20 @@
       const pairs = normalizePairListFromConfig(cfg);
 
       pairs.forEach((p, idx) => {
+        const preset = DEFAULT_PAIR_PRESETS_UI[idx];
         document.getElementById(`p${idx}_enabled`).checked = p.enabled !== false;
-        const symClean = String(p.symbol || (idx === 0 ? 'XAUUSD' : 'XAGUSD')).toUpperCase();
+        const symClean = String(p.symbol || preset.symbol).toUpperCase();
         document.getElementById(`p${idx}_symbol`).value = symClean;
         const presetMatch = PAIR_PRESETS.find((pr) => pr.sym === symClean.replace(/^FX:/, ''));
         document.getElementById(`p${idx}_preset`).value = presetMatch ? presetMatch.sym : 'CUSTOM';
-        document.getElementById(`p${idx}_htfMinutes`).value = p.htfMinutes ?? (idx === 0 ? 5 : 15);
-        document.getElementById(`p${idx}_ltfMinutes`).value = p.ltfMinutes ?? 1;
+        document.getElementById(`p${idx}_htfMinutes`).value = p.htfMinutes ?? preset.htfMinutes;
+        document.getElementById(`p${idx}_ltfMinutes`).value = p.ltfMinutes ?? preset.ltfMinutes;
         document.getElementById(`p${idx}_htfPivotLen`).value = p.htfPivotLen ?? 2;
         document.getElementById(`p${idx}_htfPoolSize`).value = p.htfPoolSize ?? 6;
         document.getElementById(`p${idx}_ltfPivotLen`).value = p.ltfPivotLen ?? 6;
         document.getElementById(`p${idx}_maxChoch`).value = p.maxChochWaitBars ?? 30;
         document.getElementById(`p${idx}_maxEntry`).value = p.maxEntryWaitBars ?? 45;
-        document.getElementById(`p${idx}_targetRR`).value = p.targetRR ?? 10.0;
+        document.getElementById(`p${idx}_targetRR`).value = p.targetRR ?? preset.targetRR;
         document.getElementById(`p${idx}_minSlAtr`).value = p.minSlAtrMult ?? 1.0;
         document.getElementById(`p${idx}_beTriggerR`).value = p.beTriggerR ?? 1.5;
         document.getElementById(`p${idx}_riskUsd`).value = p.riskUsd ?? 100;
@@ -994,25 +1027,26 @@
     }
 
     function readConfigForm() {
-      const pairConfigs = [0, 1].map((idx) => {
-        const id = idx === 0 ? 'pair1' : 'pair2';
-        const symbol = (document.getElementById(`p${idx}_symbol`).value || (idx === 0 ? 'XAUUSD' : 'XAGUSD')).trim().toUpperCase();
+      const pairConfigs = [0, 1, 2].map((idx) => {
+        const preset = DEFAULT_PAIR_PRESETS_UI[idx];
+        const id = preset.id;
+        const symbol = (document.getElementById(`p${idx}_symbol`).value || preset.symbol).trim().toUpperCase();
         return {
           id,
           enabled: document.getElementById(`p${idx}_enabled`).checked,
           symbol,
-          htfMinutes: parseInt(document.getElementById(`p${idx}_htfMinutes`).value || (idx === 0 ? '5' : '15'), 10),
-          ltfMinutes: parseInt(document.getElementById(`p${idx}_ltfMinutes`).value || '1', 10),
+          htfMinutes: parseInt(document.getElementById(`p${idx}_htfMinutes`).value || String(preset.htfMinutes), 10),
+          ltfMinutes: parseInt(document.getElementById(`p${idx}_ltfMinutes`).value || String(preset.ltfMinutes), 10),
           htfPivotLen: parseInt(document.getElementById(`p${idx}_htfPivotLen`).value || '2', 10),
           htfPoolSize: parseInt(document.getElementById(`p${idx}_htfPoolSize`).value || '6', 10),
           ltfPivotLen: parseInt(document.getElementById(`p${idx}_ltfPivotLen`).value || '6', 10),
           maxChochWaitBars: parseInt(document.getElementById(`p${idx}_maxChoch`).value || '30', 10),
           maxEntryWaitBars: parseInt(document.getElementById(`p${idx}_maxEntry`).value || '45', 10),
-          targetRR: Number(document.getElementById(`p${idx}_targetRR`).value || 10.0),
+          targetRR: Number(document.getElementById(`p${idx}_targetRR`).value || preset.targetRR),
           minSlAtrMult: Number(document.getElementById(`p${idx}_minSlAtr`).value ?? 1.0),
           beTriggerR: Number(document.getElementById(`p${idx}_beTriggerR`).value ?? 1.5),
           riskUsd: Number(document.getElementById(`p${idx}_riskUsd`).value || 0),
-          pointValue: Number(document.getElementById(`p${idx}_pointValue`).value || 100),
+          pointValue: Number(document.getElementById(`p${idx}_pointValue`).value || preset.pointValue),
           allowLongs: document.getElementById(`p${idx}_allowLongs`).checked,
           allowShorts: document.getElementById(`p${idx}_allowShorts`).checked,
           singleActiveSetup: document.getElementById(`p${idx}_singleSetup`).checked,
@@ -1075,14 +1109,14 @@
 
     function renderStates(docs) {
       for (const s of docs) {
-        const pairId = s.pairId || (s.symbol === 'XAUUSD' ? 'pair1' : 'pair2');
+        const pairId = s.pairId || (s.symbol === 'XAUUSD' ? 'pair1' : (s.symbol === 'XAGUSD' ? 'pair2' : 'pair3'));
         const card = document.querySelector(`[data-pair-id="${pairId}"]`);
         if (!card) continue;
         const dec = Number(s.decimals ?? 2);
         const htfM = s.htfMinutes ?? 5;
         const ltfM = s.ltfMinutes ?? 1;
         card.querySelector('.card-title').textContent = s.tvSymbol || formatTvSymbolDisplay(s.symbol);
-        card.querySelector('.card-tf-badge').textContent = `${htfM}m / ${ltfM}m (${s.targetRR ?? 5}R)`;
+        card.querySelector('.card-tf-badge').textContent = `${htfM}m / ${ltfM}m (${s.targetRR ?? 10}R)`;
         card.querySelector('.state-pool-label').textContent = `${htfM}m Pool (High / Low)`;
         card.querySelector('.state-price').textContent = s.lastPrice != null ? Number(s.lastPrice).toFixed(dec) : '--';
         const hi = s.active5mHigh != null ? Number(s.active5mHigh).toFixed(dec) : '--';
@@ -1182,16 +1216,18 @@
       const localCfg = loadConfigLocal();
       const canEdit = !data.requiresPin || data.unlocked;
 
-      // Only restore from localStorage if server has NO configured channels and NO explicit runtime save yet
+      // Only restore from localStorage if server has NO configured channels and NO explicit runtime save yet.
+      // If localStorage is from an older < 3 pair schema, preserve saved channels while keeping the new 3-pair defaults.
       if (restoreLocalIfEmpty && canEdit && !data.hasRuntimeSave && !hasConfiguredChannels(data.config) && localCfg?.savedByUser) {
         const mergedChannels = { ...(data.config?.channels || {}) };
         for (const [k, v] of Object.entries(localCfg.channels || {})) {
           if (!mergedChannels[k] && v !== undefined && v !== '') mergedChannels[k] = v;
         }
+        const useLocalPairs = Array.isArray(localCfg.pairConfigs) && localCfg.pairConfigs.length >= 3 && (localCfg.schemaVersion || 0) >= 3;
         const mergedRestore = {
           ...data.config,
-          ...localCfg,
-          pairConfigs: localCfg.pairConfigs || normalizePairListFromConfig({ ...data.config, ...localCfg }),
+          ...(useLocalPairs ? localCfg : {}),
+          pairConfigs: useLocalPairs ? localCfg.pairConfigs : data.config.pairConfigs,
           cronToken: data.config?.cronToken || localCfg.cronToken,
           channels: mergedChannels,
         };
@@ -1207,7 +1243,7 @@
           currentConfig = synced.config;
           fillConfigForm(currentConfig);
           saveConfigLocal({ ...currentConfig, savedByUser: true });
-          showToast('Restored your saved settings from browser storage and re-synced to server.', 'info');
+          showToast('Restored your saved alert channels onto the 3-pair setup and synced to server.', 'info');
         }
       } else {
         currentConfig = data.config;
@@ -1270,11 +1306,22 @@
       updateMonitorCardHeaders(currentConfig);
       calcRiskUsd.value = currentConfig.pairConfigs?.[0]?.riskUsd ?? currentConfig.riskUsd ?? 100;
       recalcLots();
-      const msg = 'Independent Pair 1 & Pair 2 settings saved! Copy the .env block in the 24/7 tab into Render -> Environment to keep them permanently.';
+      const msg = 'All 3 independent pair settings saved! Copy the .env block in the 24/7 tab into Render -> Environment to keep them permanently.';
       showToast(msg, 'success');
       showInlineStatus(msg, 'success');
       return true;
     }
+
+    document.getElementById('resetDefaultPairsBtn').addEventListener('click', async () => {
+      const current = readConfigForm();
+      const resetCfg = {
+        ...current,
+        pairConfigs: DEFAULT_PAIR_PRESETS_UI.map((p) => ({ ...p })),
+      };
+      fillConfigForm(resetCfg);
+      await saveConfig();
+      showToast('Reset Pair 1 (Gold 5m/1m 10R), Pair 2 (Silver 15m/1m 10R), and Pair 3 (NAS100 15m/3m 8R) defaults.', 'success');
+    });
 
     document.getElementById('settingsForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1288,7 +1335,8 @@
       try {
         if (!(await saveConfig())) return;
         const pairId = document.getElementById('testPairSelect')?.value || 'pair1';
-        showInlineStatus(`Dispatching test alert for ${pairId === 'pair2' ? 'Pair 2' : 'Pair 1'}...`, 'info');
+        const pairNum = pairId === 'pair3' ? '3' : (pairId === 'pair2' ? '2' : '1');
+        showInlineStatus(`Dispatching test alert for Pair ${pairNum}...`, 'info');
         const res = await fetch('/api/test-alert', {
           method: 'POST',
           headers: apiHeaders({ 'Content-Type': 'application/json' }),

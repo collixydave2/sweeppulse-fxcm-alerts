@@ -21,16 +21,21 @@ function parseBool(val, fallback) {
   return ['1', 'true', 'yes', 'on'].includes(String(val).trim().toLowerCase());
 }
 
+const DEFAULT_PAIR_PRESETS = [
+  { id: 'pair1', symbol: 'XAUUSD', htfMinutes: 5, ltfMinutes: 1, targetRR: 10.0, pointValue: 100 },
+  { id: 'pair2', symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, targetRR: 10.0, pointValue: 100 },
+  { id: 'pair3', symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, targetRR: 8.0, pointValue: 10 },
+];
+
 function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
-  const defaultId = idx === 0 ? 'pair1' : 'pair2';
-  const defaultSym = idx === 0 ? 'XAUUSD' : 'XAGUSD';
-  const defaultHtf = idx === 0 ? 5 : 15;
-  const rawSym = String(incoming.symbol ?? fallback.symbol ?? defaultSym)
+  const preset = DEFAULT_PAIR_PRESETS[idx] || DEFAULT_PAIR_PRESETS[0];
+  const defaultId = `pair${idx + 1}`;
+  const rawSym = String(incoming.symbol ?? fallback.symbol ?? preset.symbol)
     .trim()
-    .toUpperCase() || defaultSym;
+    .toUpperCase() || preset.symbol;
   const inst = resolveInstrument(rawSym);
-  const htfMinutes = Math.max(1, Math.min(240, parseInt(incoming.htfMinutes ?? fallback.htfMinutes, 10) || defaultHtf));
-  const ltfMinutes = Math.max(1, Math.min(htfMinutes, Math.min(60, parseInt(incoming.ltfMinutes ?? fallback.ltfMinutes, 10) || 1)));
+  const htfMinutes = Math.max(1, Math.min(240, parseInt(incoming.htfMinutes ?? fallback.htfMinutes, 10) || preset.htfMinutes));
+  const ltfMinutes = Math.max(1, Math.min(htfMinutes, Math.min(60, parseInt(incoming.ltfMinutes ?? fallback.ltfMinutes, 10) || preset.ltfMinutes)));
   return {
     id: String(incoming.id || fallback.id || defaultId),
     enabled: incoming.enabled !== undefined ? Boolean(incoming.enabled) : (fallback.enabled !== false),
@@ -51,18 +56,18 @@ function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
     requireSweepCandleClose: incoming.requireSweepCandleClose !== undefined ? Boolean(incoming.requireSweepCandleClose) : (fallback.requireSweepCandleClose !== false),
     minSlAtrMult: Math.max(0, Math.min(5, Number(incoming.minSlAtrMult ?? fallback.minSlAtrMult ?? 1.0))),
     beTriggerR: Math.max(0, Math.min(5, Number(incoming.beTriggerR ?? fallback.beTriggerR ?? 1.5))),
-    targetRR: Math.max(0.5, Math.min(50, Number(incoming.targetRR ?? fallback.targetRR ?? 10.0))),
+    targetRR: Math.max(0.5, Math.min(50, Number(incoming.targetRR ?? fallback.targetRR ?? preset.targetRR))),
     riskUsd: Math.max(0, Number(incoming.riskUsd ?? fallback.riskUsd ?? 100)),
-    pointValue: Math.max(0.01, Number(incoming.pointValue ?? fallback.pointValue ?? inst.defaultPointValue ?? 100)),
+    pointValue: Math.max(0.01, Number(incoming.pointValue ?? fallback.pointValue ?? preset.pointValue ?? inst.defaultPointValue ?? 100)),
   };
 }
 
 function buildEnvConfig() {
-  const rawSyms = (process.env.SYMBOLS || 'XAUUSD,XAGUSD')
+  const rawSyms = (process.env.SYMBOLS || 'XAUUSD,XAGUSD,NAS100')
     .split(',')
     .map((s) => s.trim().toUpperCase())
     .filter(Boolean);
-  const baseSyms = rawSyms.length ? rawSyms : ['XAUUSD', 'XAGUSD'];
+  const baseSyms = rawSyms.length ? rawSyms : ['XAUUSD', 'XAGUSD', 'NAS100'];
 
   const base = {
     cronToken: (process.env.SCAN_SECRET || '').trim(),
@@ -113,33 +118,31 @@ function buildEnvConfig() {
     } catch {}
   }
 
-  const sym1 = baseSyms[0] || 'XAUUSD';
-  const sym2 = baseSyms[1] || 'XAGUSD';
-  const pair1 = sanitizePairConfig(
-    envPairs?.[0] || {
-      id: 'pair1',
-      symbol: sym1,
-      htfMinutes: sym1.includes('XAG') ? 15 : base.htfMinutes,
-      pointValue: sym1.includes('NAS') ? base.nasContractValue : base.xauContractValue,
-    },
-    base,
-    0
-  );
-  const pair2 = sanitizePairConfig(
-    envPairs?.[1] || {
-      id: 'pair2',
-      enabled: baseSyms.length > 1,
-      symbol: sym2,
-      htfMinutes: sym2.includes('XAG') ? 15 : (process.env.HTF_MINUTES ? base.htfMinutes : 15),
-      pointValue: sym2.includes('NAS') ? base.nasContractValue : base.xauContractValue,
-    },
-    base,
-    1
-  );
+  const pairConfigs = [0, 1, 2].map((idx) => {
+    const preset = DEFAULT_PAIR_PRESETS[idx];
+    if (envPairs?.[idx]) {
+      return sanitizePairConfig(envPairs[idx], { ...base, ...preset }, idx);
+    }
+    const sym = baseSyms[idx] || preset.symbol;
+    const isLegacy2SymEnv = !envPairs && process.env.SYMBOLS && rawSyms.length <= 2 && idx === 2;
+    return sanitizePairConfig(
+      {
+        id: preset.id,
+        enabled: isLegacy2SymEnv ? false : true,
+        symbol: sym,
+        htfMinutes: idx === 0 && process.env.HTF_MINUTES ? base.htfMinutes : preset.htfMinutes,
+        ltfMinutes: idx === 0 && process.env.LTF_MINUTES ? base.ltfMinutes : preset.ltfMinutes,
+        targetRR: idx < 2 && process.env.TARGET_RR ? base.targetRR : preset.targetRR,
+        pointValue: sym.includes('NAS') ? base.nasContractValue : base.xauContractValue,
+      },
+      { ...base, ...preset },
+      idx
+    );
+  });
 
   return {
     ...base,
-    pairConfigs: [pair1, pair2],
+    pairConfigs,
   };
 }
 
@@ -165,39 +168,31 @@ function loadStore() {
   if (hasEnvPairsJson) {
     pairConfigs = envCfg.pairConfigs;
   } else if (Array.isArray(savedCfg.pairConfigs) && savedCfg.pairConfigs.length >= 1) {
-    pairConfigs = [
-      sanitizePairConfig(savedCfg.pairConfigs[0], envCfg.pairConfigs[0], 0),
-      sanitizePairConfig(savedCfg.pairConfigs[1] || {}, envCfg.pairConfigs[1], 1),
-    ];
+    pairConfigs = [0, 1, 2].map((idx) =>
+      sanitizePairConfig(savedCfg.pairConfigs[idx] || {}, envCfg.pairConfigs[idx], idx)
+    );
   } else {
     const legacySyms = Array.isArray(savedCfg.symbols) && savedCfg.symbols.length ? savedCfg.symbols : envCfg.symbols;
-    pairConfigs = [
-      sanitizePairConfig(
+    pairConfigs = [0, 1, 2].map((idx) => {
+      const preset = envCfg.pairConfigs[idx];
+      const sym = legacySyms[idx] || preset.symbol;
+      return sanitizePairConfig(
         {
           ...savedCfg,
-          id: 'pair1',
-          symbol: legacySyms[0] || envCfg.pairConfigs[0].symbol,
-          pointValue: (legacySyms[0] || '').includes('NAS')
+          id: preset.id,
+          enabled: idx < 2 ? (idx === 0 || legacySyms.length > 1 || preset.enabled) : preset.enabled,
+          symbol: sym,
+          htfMinutes: idx === 0 ? (savedCfg.htfMinutes ?? preset.htfMinutes) : preset.htfMinutes,
+          ltfMinutes: idx < 2 ? (savedCfg.ltfMinutes ?? preset.ltfMinutes) : preset.ltfMinutes,
+          targetRR: idx < 2 ? (savedCfg.targetRR ?? preset.targetRR) : preset.targetRR,
+          pointValue: sym.includes('NAS')
             ? (savedCfg.nasContractValue ?? envCfg.nasContractValue)
             : (savedCfg.xauContractValue ?? envCfg.xauContractValue),
         },
-        envCfg.pairConfigs[0],
-        0
-      ),
-      sanitizePairConfig(
-        {
-          ...savedCfg,
-          id: 'pair2',
-          enabled: legacySyms.length > 1 || envCfg.pairConfigs[1].enabled,
-          symbol: legacySyms[1] || envCfg.pairConfigs[1].symbol,
-          pointValue: (legacySyms[1] || envCfg.pairConfigs[1].symbol).includes('NAS')
-            ? (savedCfg.nasContractValue ?? envCfg.nasContractValue)
-            : (savedCfg.xauContractValue ?? envCfg.xauContractValue),
-        },
-        envCfg.pairConfigs[1],
-        1
-      ),
-    ];
+        preset,
+        idx
+      );
+    });
   }
 
   const config = {
@@ -441,24 +436,31 @@ app.post('/api/config', (req, res) => {
   const prev = store.config;
   const keepIfMasked = (val, oldVal) => (val === '********' ? oldVal : String(val ?? oldVal ?? '').trim());
 
-  const prevPairs = Array.isArray(prev.pairConfigs) && prev.pairConfigs.length === 2
+  const prevPairs = Array.isArray(prev.pairConfigs) && prev.pairConfigs.length === 3
     ? prev.pairConfigs
     : buildEnvConfig().pairConfigs;
 
   let pairConfigs;
   if (Array.isArray(incoming.pairConfigs) && incoming.pairConfigs.length >= 1) {
-    pairConfigs = [
-      sanitizePairConfig(incoming.pairConfigs[0], prevPairs[0], 0),
-      sanitizePairConfig(incoming.pairConfigs[1] || {}, prevPairs[1], 1),
-    ];
+    pairConfigs = [0, 1, 2].map((idx) =>
+      sanitizePairConfig(incoming.pairConfigs[idx] || {}, prevPairs[idx], idx)
+    );
   } else {
     const symbolsIn = Array.isArray(incoming.symbols) && incoming.symbols.length
       ? incoming.symbols
       : prevPairs.map((p) => p.symbol);
-    pairConfigs = [
-      sanitizePairConfig({ ...incoming, id: 'pair1', symbol: symbolsIn[0] || prevPairs[0].symbol }, prevPairs[0], 0),
-      sanitizePairConfig({ ...incoming, id: 'pair2', enabled: symbolsIn.length > 1, symbol: symbolsIn[1] || prevPairs[1].symbol }, prevPairs[1], 1),
-    ];
+    pairConfigs = [0, 1, 2].map((idx) =>
+      sanitizePairConfig(
+        {
+          ...incoming,
+          id: `pair${idx + 1}`,
+          enabled: idx === 0 || symbolsIn.length > idx,
+          symbol: symbolsIn[idx] || prevPairs[idx].symbol,
+        },
+        prevPairs[idx],
+        idx
+      )
+    );
   }
 
   for (let i = 0; i < pairConfigs.length; i++) {
@@ -472,7 +474,8 @@ app.post('/api/config', (req, res) => {
   const chIn = incoming.channels || {};
   const chPrev = prev.channels || {};
   const p1 = pairConfigs[0];
-  const p2 = pairConfigs[1];
+  const xauPair = pairConfigs.find((p) => p.symbol.includes('XAU'));
+  const nasPair = pairConfigs.find((p) => p.symbol.includes('NAS'));
 
   store.config = {
     cronToken: incoming.cronToken && incoming.cronToken !== '********' ? String(incoming.cronToken).trim() : prev.cronToken,
@@ -495,8 +498,8 @@ app.post('/api/config', (req, res) => {
     targetRR: p1.targetRR,
     twelveDataApiKey: keepIfMasked(incoming.twelveDataApiKey, prev.twelveDataApiKey),
     riskUsd: p1.riskUsd,
-    xauContractValue: p1.symbol.includes('XAU') ? p1.pointValue : (p2.symbol.includes('XAU') ? p2.pointValue : prev.xauContractValue),
-    nasContractValue: p2.symbol.includes('NAS') ? p2.pointValue : (p1.symbol.includes('NAS') ? p1.pointValue : prev.nasContractValue),
+    xauContractValue: xauPair ? xauPair.pointValue : prev.xauContractValue,
+    nasContractValue: nasPair ? nasPair.pointValue : prev.nasContractValue,
     channels: {
       telegramEnabled: chIn.telegramEnabled !== undefined ? Boolean(chIn.telegramEnabled) : chPrev.telegramEnabled,
       telegramBotToken: keepIfMasked(chIn.telegramBotToken, chPrev.telegramBotToken),
