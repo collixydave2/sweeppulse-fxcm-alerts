@@ -89,6 +89,7 @@ function loadStore() {
 
   const store = {
     config,
+    hasRuntimeSave: Boolean(saved.hasRuntimeSave),
     scannerStates: saved.scannerStates || {},
     alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
   };
@@ -255,6 +256,7 @@ app.get('/api/state', (req, res) => {
   res.json({
     requiresPin,
     unlocked,
+    hasRuntimeSave: Boolean(store.hasRuntimeSave),
     config: sanitizeConfigForClient(store.config, unlocked),
     scannerStates: Object.values(store.scannerStates),
     alerts: store.alerts,
@@ -310,6 +312,7 @@ app.post('/api/config', (req, res) => {
     updatedAt: new Date().toISOString(),
   };
 
+  store.hasRuntimeSave = true;
   saveStore(store);
   return res.json({ ok: true, config: store.config });
 });

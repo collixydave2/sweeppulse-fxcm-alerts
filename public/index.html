@@ -679,6 +679,12 @@
         `SCAN_SECRET=${cfg?.cronToken || 'replace-with-random-secret'}`,
         `SCANNER_ENABLED=${cfg?.enabled !== false}`,
         `SYMBOLS=${(cfg?.symbols || ['XAUUSD', 'NAS100']).join(',')}`,
+        `HTF_PIVOT_LEN=${cfg?.htfPivotLen ?? 3}`,
+        `LTF_PIVOT_LEN=${cfg?.ltfPivotLen ?? 2}`,
+        `MAX_CHOCH_WAIT_BARS=${cfg?.maxChochWaitBars ?? 30}`,
+        `MAX_ENTRY_WAIT_BARS=${cfg?.maxEntryWaitBars ?? 45}`,
+        `ALLOW_LONGS=${cfg?.allowLongs !== false}`,
+        `ALLOW_SHORTS=${cfg?.allowShorts !== false}`,
         `RISK_USD=${cfg?.riskUsd ?? 100}`,
         `XAU_CONTRACT_VALUE=${cfg?.xauContractValue ?? 100}`,
         `NAS_CONTRACT_VALUE=${cfg?.nasContractValue ?? 1}`,
@@ -871,13 +877,21 @@
       const localCfg = loadConfigLocal();
       const canEdit = !data.requiresPin || data.unlocked;
 
-      if (restoreLocalIfEmpty && canEdit && !hasConfiguredChannels(data.config) && localCfg) {
-        // Server restarted (e.g. Render deploy/sleep) and wiped ephemeral disk; restore & re-sync!
+      // Only restore from localStorage if server has NO configured channels and NO explicit runtime save yet
+      // (and preserve server env values for riskUsd/contracts when server already set non-default env values!)
+      if (restoreLocalIfEmpty && canEdit && !data.hasRuntimeSave && !hasConfiguredChannels(data.config) && localCfg?.savedByUser) {
+        const mergedChannels = { ...(data.config?.channels || {}) };
+        for (const [k, v] of Object.entries(localCfg.channels || {})) {
+          if (!mergedChannels[k] && v !== undefined && v !== '') mergedChannels[k] = v;
+        }
         const mergedRestore = {
           ...data.config,
           ...localCfg,
+          // Keep Render env overrides if user configured them in Render Environment
+          riskUsd: data.config?.riskUsd && data.config.riskUsd !== 100 ? data.config.riskUsd : (localCfg.riskUsd ?? data.config?.riskUsd),
+          nasContractValue: data.config?.nasContractValue && data.config.nasContractValue !== 1 ? data.config.nasContractValue : (localCfg.nasContractValue ?? data.config?.nasContractValue),
           cronToken: data.config?.cronToken || localCfg.cronToken,
-          channels: { ...(data.config?.channels || {}), ...(localCfg.channels || {}) },
+          channels: mergedChannels,
         };
         currentConfig = mergedRestore;
         fillConfigForm(mergedRestore);
@@ -890,14 +904,14 @@
           const synced = await syncRes.json();
           currentConfig = synced.config;
           fillConfigForm(currentConfig);
-          saveConfigLocal(currentConfig);
+          saveConfigLocal({ ...currentConfig, savedByUser: true });
           showToast('Restored your saved settings from browser storage and re-synced to server.', 'info');
         }
       } else {
         currentConfig = data.config;
         fillConfigForm(data.config);
-        if (canEdit && hasConfiguredChannels(data.config)) {
-          saveConfigLocal(data.config);
+        if (canEdit && (data.hasRuntimeSave || hasConfiguredChannels(data.config))) {
+          saveConfigLocal({ ...data.config, savedByUser: true });
         }
       }
 
@@ -936,7 +950,7 @@
 
     async function saveConfig() {
       const payload = readConfigForm();
-      saveConfigLocal(payload);
+      saveConfigLocal({ ...payload, savedByUser: true });
       const res = await fetch('/api/config', {
         method: 'POST',
         headers: apiHeaders({ 'Content-Type': 'application/json' }),
@@ -949,7 +963,7 @@
         return false;
       }
       currentConfig = data.config;
-      saveConfigLocal(currentConfig);
+      saveConfigLocal({ ...currentConfig, savedByUser: true });
       updateCronAndEnvDisplay(currentConfig);
       calcRiskUsd.value = currentConfig.riskUsd ?? 100;
       recalcLots();
