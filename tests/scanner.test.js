@@ -419,9 +419,12 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
     { riskUsd: 10, pointValue: 100, targetRR: 10, beTriggerR: 1.5 }
   );
   assert.equal(beTest.headline, '🧪 TEST — 🛡️ MOVE SL TO BREAKEVEN | XAUUSD');
-  assert.ok(beTest.textBody.includes('ACTION REQUIRED'));
-  assert.ok(beTest.textBody.includes('• Move Stop Loss To: 3558.50 (Entry / 0R)'));
-  assert.ok(beTest.textBody.includes('• Trigger Hit: +1.5R (3563.75)'));
+  assert.equal(beTest.stageSubtitle, 'GOLD BUY Hit +1.5R — Protect Position (5M/1M)');
+  assert.ok(!beTest.textBody.includes('ACTION REQUIRED'));
+  assert.ok(!beTest.textBody.includes('MARKET STRUCTURE'));
+  assert.ok(!beTest.textBody.includes('RISK MANAGEMENT'));
+  assert.ok(beTest.telegramHtmlBody.includes('<a href="https://www.tradingview.com/chart/?symbol=FX%3AXAUUSD&amp;interval=1">OPEN LIVE CHART</a>'));
+  assert.ok(beTest.discordDescription.includes('**[OPEN LIVE CHART](https://www.tradingview.com/chart/?symbol=FX%3AXAUUSD&interval=1)**'));
 
   const expTest = buildAlertContent(
     {
