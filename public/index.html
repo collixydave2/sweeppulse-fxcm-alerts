@@ -136,13 +136,13 @@
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-xs uppercase tracking-wider text-purple-400 font-semibold card-slot-tag">Pair 3</span>
-                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">15m / 3m (10R)</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">3m / 1m (10R)</span>
               </div>
               <h3 class="text-lg font-bold text-white card-title">FX:NAS100</h3>
             </div>
             <div class="flex items-center gap-2">
               <button type="button" class="calc-fill-btn hidden text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">Calc Lot</button>
-              <a href="https://www.tradingview.com/chart/?symbol=FX%3ANAS100&interval=3" target="_blank" rel="noopener noreferrer"
+              <a href="https://www.tradingview.com/chart/?symbol=FX%3ANAS100&interval=1" target="_blank" rel="noopener noreferrer"
                  class="card-chart-link text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Chart ↗</a>
             </div>
           </div>
@@ -152,7 +152,7 @@
               <div class="text-base font-bold text-white mono state-price">--</div>
             </div>
             <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
-              <div class="text-slate-400 state-pool-label">15m Pool (High / Low)</div>
+              <div class="text-slate-400 state-pool-label">3m Pool (High / Low)</div>
               <div class="text-sm font-semibold text-slate-200 mono state-pools">-- / --</div>
             </div>
           </div>
@@ -310,7 +310,7 @@
         <div class="glass rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-white">Independent 4-Pair Setup Rules &amp; Timeframes</h2>
-            <p class="text-xs text-slate-400">Configure Pair 1 (Gold 5m/1m), Pair 2 (Silver 15m/1m), Pair 3 (NAS100 15m/3m), and Pair 4 (BTC Coinbase 60m/30m) independently with their own symbol, timeframes, R:R, lot spec, and quality filters.</p>
+            <p class="text-xs text-slate-400">Configure Pair 1 (Gold 5m/1m), Pair 2 (Silver 15m/1m), Pair 3 (NAS100 3m/1m), and Pair 4 (BTC Coinbase 60m/30m) independently with their own symbol, timeframes, R:R, lot spec, and quality filters.</p>
           </div>
           <div class="flex flex-wrap items-center gap-3">
             <button type="button" id="applyStructureAllBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">
@@ -876,7 +876,7 @@
     const DEFAULT_PAIR_PRESETS_UI = [
       { id: 'pair1', enabled: true, symbol: 'XAUUSD', htfMinutes: 5,  ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
       { id: 'pair2', enabled: true, symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
-      { id: 'pair3', enabled: true, symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 10,  allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
+      { id: 'pair3', enabled: true, symbol: 'NAS100', htfMinutes: 3,  ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 10,  allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
       { id: 'pair4', enabled: true, symbol: 'BTCUSD', htfMinutes: 60, ltfMinutes: 30, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 1,   allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
     ];
 
@@ -1056,7 +1056,7 @@
         if ([cfg.cronToken, ch.telegramBotToken, ch.discordWebhookUrl, ch.resendApiKey, ch.smtpPass].includes('********')) {
           return;
         }
-        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify({ ...cfg, schemaVersion: 4 }));
+        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify({ ...cfg, schemaVersion: 5 }));
       } catch {}
     }
 
@@ -1694,7 +1694,7 @@
         : [
             { id: 'pair1', symbol: 'XAUUSD', htfMinutes: 5, ltfMinutes: 1, enabled: true },
             { id: 'pair2', symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, enabled: true },
-            { id: 'pair3', symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, enabled: true },
+            { id: 'pair3', symbol: 'NAS100', htfMinutes: 3, ltfMinutes: 1, enabled: true },
             { id: 'pair4', symbol: 'BTCUSD', htfMinutes: 60, ltfMinutes: 30, enabled: true },
           ];
 
@@ -2080,7 +2080,7 @@
         for (const [k, v] of Object.entries(localCfg.channels || {})) {
           if (!mergedChannels[k] && v !== undefined && v !== '') mergedChannels[k] = v;
         }
-        const useLocalPairs = Array.isArray(localCfg.pairConfigs) && localCfg.pairConfigs.length >= 4 && (localCfg.schemaVersion || 0) >= 4;
+        const useLocalPairs = Array.isArray(localCfg.pairConfigs) && localCfg.pairConfigs.length >= 4 && (localCfg.schemaVersion || 0) >= 5;
         const mergedRestore = {
           ...data.config,
           ...(useLocalPairs ? localCfg : {}),
@@ -2100,7 +2100,7 @@
           currentConfig = synced.config;
           fillConfigForm(currentConfig);
           saveConfigLocal({ ...currentConfig, savedByUser: true });
-          showToast('Restored your saved alert channels onto the 4-pair setup and synced to server.', 'info');
+          showToast('Restored your saved alert channels onto the updated 4-pair setup and synced to server.', 'info');
         }
       } else {
         currentConfig = data.config;
@@ -2117,11 +2117,11 @@
       }
       syncTradeHistory(data.tradeHistory || []);
       renderCalendar();
-      if (canEdit && !localStorage.getItem('sweeppulse_autobackfill_v4')) {
-        localStorage.setItem('sweeppulse_autobackfill_v4', '1');
+      if (canEdit && !localStorage.getItem('sweeppulse_autobackfill_v5')) {
+        localStorage.setItem('sweeppulse_autobackfill_v5', '1');
         backfillPastTrades({ silent: true });
-      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v4s')) {
-        sessionStorage.setItem('sweeppulse_autobackfill_v4s', '1');
+      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v5s')) {
+        sessionStorage.setItem('sweeppulse_autobackfill_v5s', '1');
         backfillPastTrades({ silent: true });
       }
 
@@ -2237,7 +2237,7 @@
       };
       fillConfigForm(resetCfg);
       await saveConfig();
-      showToast('Reset Pair 1 (Gold 5m/1m 10R), Pair 2 (Silver 15m/1m 10R), Pair 3 (NAS100 15m/3m 10R), and Pair 4 (BTC Coinbase 60m/30m 10R) defaults.', 'success');
+      showToast('Reset Pair 1 (Gold 5m/1m 10R), Pair 2 (Silver 15m/1m 10R), Pair 3 (NAS100 3m/1m 10R), and Pair 4 (BTC Coinbase 60m/30m 10R) defaults.', 'success');
     });
 
     document.getElementById('settingsForm').addEventListener('submit', async (e) => {

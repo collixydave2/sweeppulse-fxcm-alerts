@@ -30,7 +30,7 @@ function parseBool(val, fallback) {
 const DEFAULT_PAIR_PRESETS = [
   { id: 'pair1', symbol: 'XAUUSD', htfMinutes: 5, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 100 },
   { id: 'pair2', symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 100 },
-  { id: 'pair3', symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 10 },
+  { id: 'pair3', symbol: 'NAS100', htfMinutes: 3, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 10 },
   { id: 'pair4', symbol: 'BTCUSD', htfMinutes: 60, ltfMinutes: 30, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, riskUsd: 100, pointValue: 1, singleActiveSetup: true },
 ];
 
@@ -222,14 +222,24 @@ function loadStore() {
     }
   }
 
+  let tradeHistory = Array.isArray(saved.tradeHistory) ? saved.tradeHistory : [];
+  let lastBackfillCoverage = Array.isArray(saved.lastBackfillCoverage) ? saved.lastBackfillCoverage : [];
+  if (!saved.nas3m1mMigrated && !hasEnvPairsJson && pairConfigs[2]?.symbol === 'NAS100' && pairConfigs[2].htfMinutes === 15 && pairConfigs[2].ltfMinutes === 3) {
+    pairConfigs[2] = sanitizePairConfig({ ...pairConfigs[2], htfMinutes: 3, ltfMinutes: 1 }, pairConfigs[2], 2);
+    delete scannerStates.pair3;
+    tradeHistory = tradeHistory.filter((t) => t.pairId !== 'pair3');
+    lastBackfillCoverage = lastBackfillCoverage.filter((c) => c.pairId !== 'pair3');
+  }
+
   const store = {
     config,
     hasRuntimeSave: Boolean(saved.hasRuntimeSave),
+    nas3m1mMigrated: true,
     lastCronScanAt: saved.lastCronScanAt || null,
     scannerStates,
     alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
-    tradeHistory: Array.isArray(saved.tradeHistory) ? saved.tradeHistory : [],
-    lastBackfillCoverage: Array.isArray(saved.lastBackfillCoverage) ? saved.lastBackfillCoverage : [],
+    tradeHistory,
+    lastBackfillCoverage,
   };
   saveStore(store);
   return store;
