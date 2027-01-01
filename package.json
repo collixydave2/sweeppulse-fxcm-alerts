@@ -6,7 +6,7 @@
   "description": "Free 24/7 FXCM Gold & NAS100 5m Liquidity Sweep -> 1m CHoCH -> 50% Entry Scanner, Lot Size Calculator & Multi-Channel Alerts",
   "scripts": {
     "start": "node server.js",
-    "build": "node --check server.js && node --check lib/marketData.js && node --check lib/scanner.js && node --check lib/notifier.js && node --check lib/lotCalculator.js",
+    "build": "node --check server.js && node --check lib/marketData.js && node --check lib/scanner.js && node --check lib/notifier.js && node --check lib/lotCalculator.js && node --check lib/tvCsvImport.js",
     "test": "node tests/scanner.test.js"
   },
   "dependencies": {

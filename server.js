@@ -8,6 +8,7 @@ import { INSTRUMENTS, resolveInstrument, loadMarketData } from './lib/marketData
 import { evaluateSetup } from './lib/scanner.js';
 import { dispatchAlert } from './lib/notifier.js';
 import { calculateLotSize } from './lib/lotCalculator.js';
+import { buildPairBarsFromCsv } from './lib/tvCsvImport.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
@@ -15,7 +16,10 @@ const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const INDEX_HTML_PATH = path.join(__dirname, 'public', 'index.html');
 
 const app = express();
-app.use(express.json({ limit: '1mb' }));
+app.use((req, res, next) => {
+  const limit = req.path === '/api/import-tv-csv' ? '15mb' : '1mb';
+  return express.json({ limit })(req, res, next);
+});
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 function parseBool(val, fallback) {
@@ -225,6 +229,7 @@ function loadStore() {
     scannerStates,
     alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
     tradeHistory: Array.isArray(saved.tradeHistory) ? saved.tradeHistory : [],
+    lastBackfillCoverage: Array.isArray(saved.lastBackfillCoverage) ? saved.lastBackfillCoverage : [],
   };
   saveStore(store);
   return store;
@@ -498,6 +503,7 @@ app.get('/api/state', (req, res) => {
     scannerStates: orderedStates,
     alerts: store.alerts,
     tradeHistory: Array.isArray(store.tradeHistory) ? store.tradeHistory : [],
+    backfillCoverage: Array.isArray(store.lastBackfillCoverage) ? store.lastBackfillCoverage : [],
   });
 });
 
@@ -527,7 +533,14 @@ app.post('/api/backfill-history', async (req, res) => {
     for (const pair of activePairs) {
       const market = marketMap[pair.id];
       if (!market) {
-        coverage.push({ pairId: pair.id, symbol: pair.symbol, ok: false, error: tvError || 'Unavailable' });
+        coverage.push({
+          pairId: pair.id,
+          symbol: pair.symbol,
+          htfMinutes: pair.htfMinutes,
+          ltfMinutes: pair.ltfMinutes,
+          ok: false,
+          error: tvError || 'Unavailable',
+        });
         continue;
       }
       const { closedTrades = [] } = evaluateSetup({
@@ -545,18 +558,27 @@ app.post('/api/backfill-history', async (req, res) => {
         }
       }
       const earliestSec = market.bars1m?.[0]?.time;
+      const latestSec = market.bars1m?.at(-1)?.time;
+      const htfEarliestSec = market.bars5m?.[0]?.time;
       coverage.push({
         pairId: pair.id,
         symbol: pair.symbol,
+        htfMinutes: pair.htfMinutes,
+        ltfMinutes: pair.ltfMinutes,
         ok: true,
+        source: market.source || 'TradingView',
         bars: market.bars1m?.length || 0,
+        htfBars: market.bars5m?.length || 0,
         earliestAt: earliestSec ? new Date(earliestSec * 1000).toISOString() : null,
+        latestAt: latestSec ? new Date(latestSec * 1000).toISOString() : null,
+        htfEarliestAt: htfEarliestSec ? new Date(htfEarliestSec * 1000).toISOString() : null,
         foundClosed: closedTrades.length,
         added: pairAdded,
       });
     }
 
     finalizeTradeHistoryOrder();
+    store.lastBackfillCoverage = coverage;
     saveStore(store);
     return res.json({
       ok: true,
@@ -576,8 +598,107 @@ app.delete('/api/trade-history', (req, res) => {
     return res.status(403).json({ error: 'Invalid Dashboard PIN' });
   }
   store.tradeHistory = [];
+  store.lastBackfillCoverage = [];
   saveStore(store);
-  return res.json({ ok: true, tradeHistory: [] });
+  return res.json({ ok: true, tradeHistory: [], coverage: [] });
+});
+
+app.post('/api/import-tv-csv', async (req, res) => {
+  if (!checkDashboardPin(req)) {
+    return res.status(403).json({ error: 'Invalid Dashboard PIN' });
+  }
+  try {
+    const csvText = String(req.body?.csvText || '');
+    if (!csvText.trim()) {
+      return res.status(400).json({ error: 'CSV content is empty.' });
+    }
+    const pairs = Array.isArray(store.config.pairConfigs) && store.config.pairConfigs.length
+      ? store.config.pairConfigs
+      : buildEnvConfig().pairConfigs;
+    const reqPairId = String(req.body?.pairId || '').trim();
+    const reqSymbol = String(req.body?.symbol || '').trim().toUpperCase();
+    const pair = pairs.find((p) => p.id === reqPairId)
+      || (reqSymbol ? pairs.find((p) => p.symbol === reqSymbol) : null)
+      || pairs[0];
+
+    let liveMarket = null;
+    try {
+      const loaded = await loadMarketData([pair], {
+        twelveDataApiKey: store.config.twelveDataApiKey || '',
+        bars1mCount: 10000,
+        bars5mCount: 10000,
+        paginatePages: 3,
+        timeoutMs: 12000,
+      });
+      liveMarket = loaded.data?.[pair.id] || null;
+    } catch {}
+
+    const { csvBarsCount, detectedTimeframeMinutes, bars1m, bars5m } = buildPairBarsFromCsv({
+      csvText,
+      pair,
+      liveBars1m: liveMarket?.bars1m || [],
+      liveBars5m: liveMarket?.bars5m || [],
+    });
+
+    const { closedTrades = [] } = evaluateSetup({
+      symbol: pair.symbol,
+      bars1m,
+      bars5m,
+      prevState: null,
+      settings: pair,
+    });
+
+    const nowIso = new Date().toISOString();
+    let pairAdded = 0;
+    for (const ct of closedTrades) {
+      if (appendClosedTradeToHistory(pair, ct, nowIso)) {
+        pairAdded += 1;
+      }
+    }
+    finalizeTradeHistoryOrder();
+
+    const earliestSec = bars1m[0]?.time;
+    const latestSec = bars1m.at(-1)?.time;
+    const htfEarliestSec = bars5m[0]?.time;
+    const covEntry = {
+      pairId: pair.id,
+      symbol: pair.symbol,
+      htfMinutes: pair.htfMinutes,
+      ltfMinutes: pair.ltfMinutes,
+      ok: true,
+      source: liveMarket ? `CSV (${detectedTimeframeMinutes}m) + ${liveMarket.source}` : `CSV (${detectedTimeframeMinutes}m)`,
+      bars: bars1m.length,
+      htfBars: bars5m.length,
+      earliestAt: earliestSec ? new Date(earliestSec * 1000).toISOString() : null,
+      latestAt: latestSec ? new Date(latestSec * 1000).toISOString() : null,
+      htfEarliestAt: htfEarliestSec ? new Date(htfEarliestSec * 1000).toISOString() : null,
+      foundClosed: closedTrades.length,
+      added: pairAdded,
+    };
+
+    if (!Array.isArray(store.lastBackfillCoverage)) store.lastBackfillCoverage = [];
+    const idx = store.lastBackfillCoverage.findIndex((c) => c.pairId === pair.id);
+    if (idx >= 0) store.lastBackfillCoverage[idx] = covEntry;
+    else store.lastBackfillCoverage.push(covEntry);
+
+    saveStore(store);
+    return res.json({
+      ok: true,
+      pairId: pair.id,
+      symbol: pair.symbol,
+      csvBarsCount,
+      detectedTimeframeMinutes,
+      totalBarsUsed: bars1m.length,
+      foundClosed: closedTrades.length,
+      added: pairAdded,
+      total: store.tradeHistory.length,
+      coverage: store.lastBackfillCoverage,
+      tradeHistory: store.tradeHistory,
+    });
+  } catch (err) {
+    console.error('/api/import-tv-csv error:', err);
+    return res.status(400).json({ error: err.message });
+  }
 });
 
 app.post('/api/config', (req, res) => {

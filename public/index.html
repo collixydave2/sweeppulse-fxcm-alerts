@@ -487,10 +487,48 @@
           </div>
           <button type="button" id="calTodayBtn" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-semibold">Today</button>
           <button type="button" id="calBackfillBtn" class="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition">Sync Past Trades</button>
+          <button type="button" id="calToggleCsvBtn" class="px-3 py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-semibold">Import CSV</button>
           <button type="button" id="calClearBtn" class="px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold">Clear History</button>
         </div>
       </div>
+
+      <!-- Optional CSV Import Drawer for Deep 1m History -->
+      <div id="calCsvDrawer" class="hidden glass rounded-2xl p-4 border border-sky-500/30 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-sky-300">Import Historical OHLCV / TradingView CSV (Fill Older 1m Weeks)</h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">
+              Public TradingView guest feeds cap 1m bars at ~4 trading days (~5,280 bars), while higher timeframes like BTCUSD 30m load full 2026 history. Upload any 1m/LTF OHLC CSV (<span class="mono">time,open,high,low,close</span>) to replay earlier weeks into the calendar.
+            </p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="calCsvPairSelect" class="rounded-lg px-3 py-2 text-xs">
+            <option value="pair1">Pair 1 (XAUUSD)</option>
+            <option value="pair2">Pair 2 (XAGUSD)</option>
+            <option value="pair3">Pair 3 (NAS100)</option>
+            <option value="pair4">Pair 4 (BTCUSD)</option>
+          </select>
+          <input type="file" id="calCsvFileInput" accept=".csv,.txt" class="text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-500 file:text-slate-950 hover:file:bg-sky-400 cursor-pointer" />
+          <button type="button" id="calCsvImportBtn" class="px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition">Replay CSV into Calendar</button>
+          <span id="calCsvStatus" class="text-xs text-slate-400"></span>
+        </div>
+      </div>
+
       <div id="calSyncStatus" class="hidden rounded-xl p-3 text-xs border bg-slate-900/90 border-slate-700 text-slate-300"></div>
+
+      <!-- All-Time Synced Portfolio & Per-Pair Breakdown -->
+      <div class="glass rounded-2xl p-4 space-y-3 border border-slate-800">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <span class="font-semibold text-white">All-Time Synced Record:</span>
+            <span id="calAllTimeSummary" class="mono text-amber-300 font-semibold">0 closed trades</span>
+            <span id="calAllTimeSpan" class="text-slate-400 text-[11px] mono"></span>
+          </div>
+          <button type="button" id="calJumpLatestBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-semibold">Jump to Latest Trade</button>
+        </div>
+        <div id="calPairCards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5"></div>
+      </div>
 
       <!-- Monthly Summary Strip -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -502,7 +540,7 @@
         <div class="glass rounded-xl p-4">
           <div class="text-xs text-slate-400">Win Rate (ex-BE)</div>
           <div id="calStatWinRate" class="text-xl font-bold text-emerald-400 mono mt-1">--</div>
-          <div class="text-[11px] text-slate-500 mt-0.5">TP ÷ (TP + SL)</div>
+          <div id="calStatWrSub" class="text-[11px] text-slate-500 mt-0.5">TP ÷ (TP + SL)</div>
         </div>
         <div class="glass rounded-xl p-4">
           <div class="text-xs text-slate-400">Net R (Month)</div>
@@ -1387,8 +1425,10 @@
     // =========================================================================
     // TRADE CALENDAR HISTORY (BE / TP / SL)
     // =========================================================================
-    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v1';
+    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v2';
+    const LS_COVERAGE_KEY = 'sweeppulse_backfill_cov_v1';
     let tradeHistoryCache = [];
+    let backfillCoverageCache = [];
     {
       try {
         const rawHist = localStorage.getItem(LS_HISTORY_KEY);
@@ -1396,7 +1436,39 @@
           const parsed = JSON.parse(rawHist);
           if (Array.isArray(parsed)) tradeHistoryCache = parsed;
         }
+        const rawCov = localStorage.getItem(LS_COVERAGE_KEY);
+        if (rawCov) {
+          const parsedCov = JSON.parse(rawCov);
+          if (Array.isArray(parsedCov)) backfillCoverageCache = parsedCov;
+        }
       } catch {}
+    }
+
+    function syncCoverageCache(coverage) {
+      if (!Array.isArray(coverage) || !coverage.length) return;
+      backfillCoverageCache = coverage;
+      try {
+        localStorage.setItem(LS_COVERAGE_KEY, JSON.stringify(coverage));
+      } catch {}
+    }
+
+    function renderBackfillStatusBanner(coverage = backfillCoverageCache) {
+      const statusEl = document.getElementById('calSyncStatus');
+      if (!statusEl) return;
+      if (!Array.isArray(coverage) || !coverage.length) {
+        statusEl.classList.add('hidden');
+        return;
+      }
+      const covParts = coverage.map((c) => {
+        if (!c.ok) return `${c.symbol}: ${c.error}`;
+        const fromStr = c.earliestAt
+          ? new Date(c.earliestAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: '2-digit' })
+          : '--';
+        const tfLabel = c.htfMinutes && c.ltfMinutes ? ` ${c.htfMinutes}m/${c.ltfMinutes}m` : '';
+        return `${c.symbol}${tfLabel} (from ${fromStr} • ${c.bars || 0} bars → ${c.foundClosed ?? 0} trades)`;
+      });
+      statusEl.innerHTML = `<strong class="text-emerald-300">Feed History Coverage:</strong> ${covParts.join(' • ')}`;
+      statusEl.classList.remove('hidden');
     }
 
     function toLocalDateKey(isoOrMs) {
@@ -1412,10 +1484,14 @@
     let calYear = nowCal.getFullYear();
     let calMonth = nowCal.getMonth(); // 0-indexed
     let calSelectedDate = toLocalDateKey(nowCal);
+    let calUserNavigated = false;
+    let calAutoJumpedOnce = false;
 
     function syncTradeHistory(serverTrades = []) {
+      const serverList = Array.isArray(serverTrades) ? serverTrades : [];
+      const sourceList = serverList.length > 0 ? [...serverList, ...tradeHistoryCache] : tradeHistoryCache;
       const byKey = new Map();
-      for (const t of [...(Array.isArray(serverTrades) ? serverTrades : []), ...tradeHistoryCache]) {
+      for (const t of sourceList) {
         if (!t || !['TP', 'BE', 'SL'].includes(t.outcome)) continue;
         const key = t.tradeKey || `${t.pairId || t.symbol}_${t.direction}_${t.filledAt || t.closedAt}_${t.entry50}`;
         if (!byKey.has(key)) byKey.set(key, { ...t, tradeKey: key });
@@ -1585,18 +1661,73 @@
       listEl.innerHTML = buildCalDayTradeCardsHtml(dayTrades);
     }
 
+    function jumpToLatestTradeForFilter(filterVal = null) {
+      const targetFilter = filterVal ?? (document.getElementById('calPairFilter')?.value || 'ALL');
+      const pool = tradeHistoryCache.filter((t) => targetFilter === 'ALL' || t.pairId === targetFilter);
+      if (!pool.length) return false;
+      const latest = pool.reduce((best, cur) => (
+        new Date(cur.filledAt || cur.closedAt).getTime() > new Date(best.filledAt || best.closedAt).getTime() ? cur : best
+      ));
+      const d = new Date(latest.filledAt || latest.closedAt);
+      if (Number.isNaN(d.getTime())) return false;
+      calYear = d.getFullYear();
+      calMonth = d.getMonth();
+      calSelectedDate = toLocalDateKey(d);
+      return true;
+    }
+
     function renderCalendar() {
       const gridEl = document.getElementById('calGrid');
       const monthLabelEl = document.getElementById('calMonthLabel');
-      const filterVal = document.getElementById('calPairFilter')?.value || 'ALL';
+      const filterEl = document.getElementById('calPairFilter');
       if (!gridEl || !monthLabelEl) return;
+
+      const pairsCfg = (currentConfig?.pairConfigs && currentConfig.pairConfigs.length)
+        ? currentConfig.pairConfigs
+        : [
+            { id: 'pair1', symbol: 'XAUUSD', htfMinutes: 5, ltfMinutes: 1, enabled: true },
+            { id: 'pair2', symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, enabled: true },
+            { id: 'pair3', symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, enabled: true },
+            { id: 'pair4', symbol: 'BTCUSD', htfMinutes: 60, ltfMinutes: 30, enabled: true },
+          ];
+
+      // Refresh filter & CSV dropdown labels with live pair symbols and synced trade counts
+      if (filterEl) {
+        const prevFilter = filterEl.value || 'ALL';
+        const opts = [`<option value="ALL">All Pairs (${tradeHistoryCache.length})</option>`];
+        for (const p of pairsCfg) {
+          const pCount = tradeHistoryCache.filter((t) => t.pairId === p.id).length;
+          opts.push(`<option value="${p.id}">${p.symbol} ${p.htfMinutes}m/${p.ltfMinutes}m (${pCount})</option>`);
+        }
+        filterEl.innerHTML = opts.join('');
+        filterEl.value = Array.from(filterEl.options).some((o) => o.value === prevFilter) ? prevFilter : 'ALL';
+      }
+      const csvPairEl = document.getElementById('calCsvPairSelect');
+      if (csvPairEl) {
+        const prevCsv = csvPairEl.value || 'pair1';
+        csvPairEl.innerHTML = pairsCfg
+          .map((p, i) => `<option value="${p.id}">Pair ${i + 1} (${p.symbol} ${p.htfMinutes}m/${p.ltfMinutes}m)</option>`)
+          .join('');
+        if (Array.from(csvPairEl.options).some((o) => o.value === prevCsv)) csvPairEl.value = prevCsv;
+      }
+
+      const filterVal = filterEl?.value || 'ALL';
+      const filtered = tradeHistoryCache.filter((t) => filterVal === 'ALL' || t.pairId === filterVal);
+
+      if (!calUserNavigated && !calAutoJumpedOnce && filtered.length > 0) {
+        const curPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-`;
+        const hasInCurrentMonth = filtered.some((t) => toLocalDateKey(t.filledAt || t.closedAt).startsWith(curPrefix));
+        if (!hasInCurrentMonth) {
+          calAutoJumpedOnce = true;
+          jumpToLatestTradeForFilter(filterVal);
+        }
+      }
 
       monthLabelEl.textContent = new Date(calYear, calMonth, 1).toLocaleDateString(undefined, {
         month: 'long',
         year: 'numeric',
       });
 
-      const filtered = tradeHistoryCache.filter((t) => filterVal === 'ALL' || t.pairId === filterVal);
       const byDay = new Map();
       const monthTrades = [];
       const monthPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-`;
@@ -1609,6 +1740,92 @@
         if (key.startsWith(monthPrefix)) monthTrades.push(t);
       }
       lastCalByDayMap = byDay;
+
+      // Render All-Time Summary & Span for active filter
+      const allTp = filtered.filter((t) => t.outcome === 'TP').length;
+      const allBe = filtered.filter((t) => t.outcome === 'BE').length;
+      const allSl = filtered.filter((t) => t.outcome === 'SL').length;
+      const allDecided = allTp + allSl;
+      const allWr = allDecided > 0 ? `${((allTp / allDecided) * 100).toFixed(1)}%` : '--';
+      const allNetR = filtered.reduce((acc, t) => acc + Number(t.rMultiple || 0), 0);
+      const allTimeSummaryEl = document.getElementById('calAllTimeSummary');
+      const allTimeSpanEl = document.getElementById('calAllTimeSpan');
+      if (allTimeSummaryEl) {
+        allTimeSummaryEl.textContent = `${filtered.length} closed trades (${allTp} TP • ${allBe} BE • ${allSl} SL • WR ${allWr} • Net ${formatSignedR(allNetR)})`;
+      }
+      if (allTimeSpanEl) {
+        if (filtered.length > 0) {
+          const times = filtered
+            .map((t) => new Date(t.filledAt || t.closedAt).getTime())
+            .filter((ms) => Number.isFinite(ms));
+          const minStr = new Date(Math.min(...times)).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+          const maxStr = new Date(Math.max(...times)).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+          allTimeSpanEl.textContent = `${minStr} – ${maxStr}`;
+        } else {
+          allTimeSpanEl.textContent = 'No synced closed trades yet';
+        }
+      }
+
+      // Render Per-Pair Coverage & Breakdown Cards
+      const cardsEl = document.getElementById('calPairCards');
+      if (cardsEl) {
+        const covByPair = new Map((backfillCoverageCache || []).map((c) => [c.pairId, c]));
+        cardsEl.innerHTML = pairsCfg
+          .filter((p) => p.enabled !== false)
+          .map((p) => {
+            const pTrades = tradeHistoryCache.filter((t) => t.pairId === p.id);
+            const pTp = pTrades.filter((t) => t.outcome === 'TP').length;
+            const pBe = pTrades.filter((t) => t.outcome === 'BE').length;
+            const pSl = pTrades.filter((t) => t.outcome === 'SL').length;
+            const pNetR = pTrades.reduce((acc, t) => acc + Number(t.rMultiple || 0), 0);
+            const cov = covByPair.get(p.id);
+            const isSelected = filterVal === p.id;
+            const rCls = pNetR > 0 ? 'text-emerald-300' : (pNetR < 0 ? 'text-rose-300' : 'text-slate-300');
+            let covHtml = '<span class="text-slate-500">Click Sync Past Trades for feed dates</span>';
+            if (cov?.ok) {
+              const fromStr = cov.earliestAt
+                ? new Date(cov.earliestAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: '2-digit' })
+                : '--';
+              const isPublic1mCap = p.ltfMinutes === 1 && cov.bars >= 5000 && cov.bars <= 5500 && !String(cov.source || '').includes('CSV');
+              covHtml = isPublic1mCap
+                ? `<span class="text-amber-300/90">Since ${fromStr} • ${cov.bars} 1m bars (4d TV cap)</span>`
+                : `<span class="text-slate-400">Since ${fromStr} • ${cov.bars || 0} bars</span>`;
+            } else if (cov && !cov.ok) {
+              covHtml = `<span class="text-rose-300">${cov.error || 'Feed unavailable'}</span>`;
+            }
+            return `
+              <button type="button" data-pair-card="${p.id}" class="cal-pair-card text-left rounded-xl p-3 border transition cursor-pointer ${isSelected ? 'bg-amber-500/15 border-amber-400' : 'bg-slate-900/75 border-slate-800 hover:border-slate-600'}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-white">${p.symbol} <span class="text-[11px] font-normal text-slate-400">${p.htfMinutes}m/${p.ltfMinutes}m</span></span>
+                  <span class="text-xs font-bold mono ${rCls}">${formatSignedR(pNetR)}</span>
+                </div>
+                <div class="text-xs mono text-slate-200 mt-1">
+                  <span class="font-semibold text-white">${pTrades.length} trades</span>
+                  <span class="text-[11px] text-slate-400"> (${pTp}W-${pBe}BE-${pSl}L)</span>
+                </div>
+                <div class="text-[10px] mono mt-1 truncate">${covHtml}</div>
+              </button>
+            `;
+          })
+          .join('');
+
+        cardsEl.querySelectorAll('.cal-pair-card').forEach((card) => {
+          card.addEventListener('click', () => {
+            const pid = card.dataset.pairCard;
+            if (!filterEl) return;
+            const nextVal = filterEl.value === pid ? 'ALL' : pid;
+            filterEl.value = nextVal;
+            const nextPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-`;
+            const hasInMonth = tradeHistoryCache.some(
+              (t) => (nextVal === 'ALL' || t.pairId === nextVal) && toLocalDateKey(t.filledAt || t.closedAt).startsWith(nextPrefix)
+            );
+            if (!hasInMonth) jumpToLatestTradeForFilter(nextVal);
+            renderCalendar();
+          });
+        });
+      }
+
+      renderBackfillStatusBanner();
 
       const tpTotal = monthTrades.filter((t) => t.outcome === 'TP').length;
       const beTotal = monthTrades.filter((t) => t.outcome === 'BE').length;
@@ -1690,26 +1907,106 @@
     }
 
     document.getElementById('calPrevMonth')?.addEventListener('click', () => {
+      calUserNavigated = true;
       calMonth -= 1;
       if (calMonth < 0) { calMonth = 11; calYear -= 1; }
       renderCalendar();
     });
     document.getElementById('calNextMonth')?.addEventListener('click', () => {
+      calUserNavigated = true;
       calMonth += 1;
       if (calMonth > 11) { calMonth = 0; calYear += 1; }
       renderCalendar();
     });
     document.getElementById('calTodayBtn')?.addEventListener('click', () => {
+      calUserNavigated = true;
       const now = new Date();
       calYear = now.getFullYear();
       calMonth = now.getMonth();
       calSelectedDate = toLocalDateKey(now);
       renderCalendar();
     });
-    document.getElementById('calPairFilter')?.addEventListener('change', renderCalendar);
+    document.getElementById('calJumpLatestBtn')?.addEventListener('click', () => {
+      if (jumpToLatestTradeForFilter()) {
+        calUserNavigated = true;
+        renderCalendar();
+      } else {
+        showToast('No closed trades in calendar yet — click Sync Past Trades first.', 'info');
+      }
+    });
+    document.getElementById('calPairFilter')?.addEventListener('change', (e) => {
+      const val = e.target.value;
+      const prefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-`;
+      const hasInMonth = tradeHistoryCache.some(
+        (t) => (val === 'ALL' || t.pairId === val) && toLocalDateKey(t.filledAt || t.closedAt).startsWith(prefix)
+      );
+      if (!hasInMonth) jumpToLatestTradeForFilter(val);
+      renderCalendar();
+    });
+
+    document.getElementById('calToggleCsvBtn')?.addEventListener('click', () => {
+      document.getElementById('calCsvDrawer')?.classList.toggle('hidden');
+    });
+
+    document.getElementById('calCsvFileInput')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      const pairSel = document.getElementById('calCsvPairSelect');
+      if (!file || !pairSel || !currentConfig?.pairConfigs) return;
+      const up = file.name.toUpperCase();
+      const matched = currentConfig.pairConfigs.find((p) => up.includes(p.symbol) || (p.symbol === 'XAUUSD' && up.includes('GOLD')) || (p.symbol === 'XAGUSD' && up.includes('SILVER')) || (p.symbol === 'NAS100' && (up.includes('NAS') || up.includes('NDX'))));
+      if (matched) pairSel.value = matched.id;
+    });
+
+    document.getElementById('calCsvImportBtn')?.addEventListener('click', async () => {
+      const fileInput = document.getElementById('calCsvFileInput');
+      const pairId = document.getElementById('calCsvPairSelect')?.value || 'pair1';
+      const btn = document.getElementById('calCsvImportBtn');
+      const status = document.getElementById('calCsvStatus');
+      const file = fileInput?.files?.[0];
+      if (!file) {
+        showToast('Choose a TradingView or OHLCV CSV file first.', 'error');
+        return;
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Importing...';
+      }
+      if (status) status.textContent = 'Parsing & replaying candles...';
+      try {
+        const csvText = await file.text();
+        const res = await fetch('/api/import-tv-csv', {
+          method: 'POST',
+          headers: apiHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ pairId, csvText }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (status) status.textContent = data.error || 'CSV import failed';
+          showToast(data.error || 'CSV import failed', 'error');
+          return;
+        }
+        syncCoverageCache(data.coverage);
+        syncTradeHistory(data.tradeHistory || []);
+        const filterEl = document.getElementById('calPairFilter');
+        if (filterEl) filterEl.value = pairId;
+        jumpToLatestTradeForFilter(pairId);
+        renderCalendar();
+        const msg = `${data.symbol}: parsed ${data.csvBarsCount} CSV bars (${data.detectedTimeframeMinutes}m), replayed ${data.foundClosed} trades (${data.added} newly added).`;
+        if (status) status.textContent = msg;
+        showToast(msg, 'success');
+      } catch (err) {
+        if (status) status.textContent = err.message;
+        showToast(`CSV import error: ${err.message}`, 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Replay CSV into Calendar';
+        }
+      }
+    });
+
     async function backfillPastTrades({ silent = false } = {}) {
       const btn = document.getElementById('calBackfillBtn');
-      const statusEl = document.getElementById('calSyncStatus');
       if (btn) {
         btn.disabled = true;
         btn.textContent = 'Syncing...';
@@ -1721,17 +2018,9 @@
           if (!silent) showToast(data.error || 'Failed to sync past trades', 'error');
           return;
         }
+        syncCoverageCache(data.coverage || []);
         syncTradeHistory(data.tradeHistory || []);
         renderCalendar();
-        const covParts = (data.coverage || []).map((c) => {
-          if (!c.ok) return `${c.symbol}: ${c.error}`;
-          const fromStr = c.earliestAt ? new Date(c.earliestAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '--';
-          return `${c.symbol} (from ${fromStr}: ${c.foundClosed} trades)`;
-        });
-        if (statusEl && covParts.length) {
-          statusEl.textContent = `Feed history coverage — ${covParts.join(' • ')}`;
-          statusEl.classList.remove('hidden');
-        }
         if (!silent) {
           showToast(`Synced ${data.added} new past trades (${data.total} total closed trades in calendar).`, 'success');
         }
@@ -1755,7 +2044,11 @@
         return;
       }
       tradeHistoryCache = [];
-      try { localStorage.removeItem(LS_HISTORY_KEY); } catch {}
+      backfillCoverageCache = [];
+      try {
+        localStorage.removeItem(LS_HISTORY_KEY);
+        localStorage.removeItem(LS_COVERAGE_KEY);
+      } catch {}
       renderCalendar();
       showToast('Calendar trade history cleared.', 'info');
     });
@@ -1812,13 +2105,16 @@
 
       renderStates(data.scannerStates || []);
       renderAlerts(data.alerts || []);
+      if (Array.isArray(data.backfillCoverage) && data.backfillCoverage.length) {
+        syncCoverageCache(data.backfillCoverage);
+      }
       syncTradeHistory(data.tradeHistory || []);
       renderCalendar();
-      if (canEdit && !localStorage.getItem('sweeppulse_autobackfill_v2')) {
-        localStorage.setItem('sweeppulse_autobackfill_v2', '1');
+      if (canEdit && !localStorage.getItem('sweeppulse_autobackfill_v3')) {
+        localStorage.setItem('sweeppulse_autobackfill_v3', '1');
         backfillPastTrades({ silent: true });
-      } else if (canEdit && tradeHistoryCache.length === 0 && !sessionStorage.getItem('sweeppulse_autobackfill')) {
-        sessionStorage.setItem('sweeppulse_autobackfill', '1');
+      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v3s')) {
+        sessionStorage.setItem('sweeppulse_autobackfill_v3s', '1');
         backfillPastTrades({ silent: true });
       }
 

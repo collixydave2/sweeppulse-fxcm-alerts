@@ -583,6 +583,8 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
   assert.ok(beCloseEv.tradeFillTime > 0, 'Closed trade event should include tradeFillTime');
 }
 
+import { buildPairBarsFromCsv, parseOhlcvCsv, aggregateOhlcvBars } from '../lib/tvCsvImport.js';
+
 // Test 13: Historical replay (prevState: null) populates closedTrades without emitting live alerts
 {
   const replayRes = evaluateSetup({
@@ -600,6 +602,46 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
   assert.ok(Array.isArray(replayRes.closedTrades) && replayRes.closedTrades.length >= 1, 'Initial replay should return closedTrades');
   assert.equal(replayRes.closedTrades[0].eventType, 'SL_HIT');
   assert.equal(replayRes.closedTrades[0].isBeStop, true);
+}
+
+// Test 14: CSV parser, HTF/LTF aggregator, and CSV + live bar merging for Trade Calendar backfill
+{
+  const csvRows = ['time,open,high,low,close,Volume'];
+  for (const b of [...bars1mBeCheck, { time: t0 + 3180, open: 105.6, high: 105.7, low: 100.9, close: 101.2, volume: 50 }]) {
+    csvRows.push(`${b.time},${b.open},${b.high},${b.low},${b.close},${b.volume || 10}`);
+  }
+  const parsed = parseOhlcvCsv(csvRows.join('\n'));
+  assert.equal(parsed.detectedTimeframeMinutes, 1, 'Should detect 1m candle resolution from UNIX timestamps');
+  assert.ok(parsed.bars.length > 20, 'Should parse all CSV rows');
+
+  const agg5m = aggregateOhlcvBars(parsed.bars, 5);
+  assert.ok(agg5m.length >= 6 && agg5m.length < parsed.bars.length, 'Should aggregate 1m bars into 5m buckets');
+
+  const pairCfg = { id: 'pair1', symbol: 'XAUUSD', htfMinutes: 5, ltfMinutes: 1, htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, beTriggerR: 1.5 };
+  const built = buildPairBarsFromCsv({
+    csvText: csvRows.join('\n'),
+    pair: pairCfg,
+    liveBars1m: [],
+    liveBars5m: bars5mWithSecondSweep,
+  });
+  const csvReplay = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: built.bars1m,
+    bars5m: built.bars5m,
+    prevState: null,
+    settings: pairCfg,
+    nowSec: t0 + 3240,
+  });
+  assert.ok(csvReplay.closedTrades.length >= 1, 'Replaying CSV + HTF bars should recover historical closed trades');
+
+  assert.throws(
+    () => buildPairBarsFromCsv({
+      csvText: 'time,open,high,low,close\n1700000100,100,105,99,102\n1700000400,102,106,101,104',
+      pair: pairCfg,
+    }),
+    /needs 1m/i,
+    'Should reject coarse CSV when pair requires finer 1m intrabars'
+  );
 }
 
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');
