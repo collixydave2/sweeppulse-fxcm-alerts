@@ -39,6 +39,7 @@
     <!-- Navigation Tabs -->
     <nav class="flex flex-wrap gap-2">
       <button data-tab="monitor" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-slate-950">Live Monitor &amp; Lot Calculator</button>
+      <button data-tab="calendar" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800">Trade Calendar History</button>
       <button data-tab="channels" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800">Pair Rules &amp; Alert Channels</button>
       <button data-tab="automation" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800">24/7 Free Host &amp; Cron Setup</button>
       <button data-tab="pinescript" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800">TradingView Pine Script</button>
@@ -459,6 +460,77 @@
           </button>
         </div>
         <pre id="pineCodeBox" class="mono text-xs bg-slate-950 text-slate-200 p-4 rounded-xl border border-slate-800 overflow-x-auto max-h-[460px]">Loading Pine Script...</pre>
+      </div>
+    </section>
+
+    <!-- TAB 5: TRADE CALENDAR HISTORY -->
+    <section id="tab-calendar" class="tab-panel hidden space-y-5">
+      <div class="glass rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-white">Trade Calendar History (BE / TP / SL)</h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Tracks closed trades across all 4 pairs by the exact day &amp; time each trade was taken. Expired setups are excluded.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="calPairFilter" class="rounded-lg px-3 py-2 text-xs">
+            <option value="ALL">All 4 Pairs</option>
+            <option value="pair1">Pair 1</option>
+            <option value="pair2">Pair 2</option>
+            <option value="pair3">Pair 3</option>
+            <option value="pair4">Pair 4</option>
+          </select>
+          <div class="inline-flex items-center rounded-lg border border-slate-700 bg-slate-900/90">
+            <button type="button" id="calPrevMonth" class="px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 rounded-l-lg">←</button>
+            <span id="calMonthLabel" class="px-3 py-2 text-xs font-semibold text-white min-w-[120px] text-center">--</span>
+            <button type="button" id="calNextMonth" class="px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 rounded-r-lg">→</button>
+          </div>
+          <button type="button" id="calTodayBtn" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-semibold">Today</button>
+          <button type="button" id="calClearBtn" class="px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold">Clear History</button>
+        </div>
+      </div>
+
+      <!-- Monthly Summary Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="glass rounded-xl p-4">
+          <div class="text-xs text-slate-400">Trades Taken (Month)</div>
+          <div id="calStatTotal" class="text-xl font-bold text-white mono mt-1">0</div>
+          <div id="calStatBreakdown" class="text-[11px] text-slate-400 mono mt-0.5">0 TP • 0 BE • 0 SL</div>
+        </div>
+        <div class="glass rounded-xl p-4">
+          <div class="text-xs text-slate-400">Win Rate (ex-BE)</div>
+          <div id="calStatWinRate" class="text-xl font-bold text-emerald-400 mono mt-1">--</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">TP ÷ (TP + SL)</div>
+        </div>
+        <div class="glass rounded-xl p-4">
+          <div class="text-xs text-slate-400">Net R (Month)</div>
+          <div id="calStatNetR" class="text-xl font-bold text-white mono mt-1">0R</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Closed trades only</div>
+        </div>
+        <div class="glass rounded-xl p-4">
+          <div class="text-xs text-slate-400">Est. Net P/L (Month)</div>
+          <div id="calStatNetUsd" class="text-xl font-bold text-white mono mt-1">$0.00</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Based on pair risk ($)</div>
+        </div>
+      </div>
+
+      <!-- Calendar Grid -->
+      <div class="glass rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="grid grid-cols-7 gap-1.5 sm:gap-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+        <div id="calGrid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+      </div>
+
+      <!-- Selected Day Trade Log -->
+      <div class="glass rounded-2xl p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="calDayTitle" class="text-base font-semibold text-white">Select a day to view trades</h3>
+          <span id="calDayMeta" class="text-xs text-slate-400 mono"></span>
+        </div>
+        <div id="calDayList" class="space-y-2 text-sm text-slate-400">
+          No closed trades recorded for this day yet.
+        </div>
       </div>
     </section>
   </div>
@@ -981,6 +1053,13 @@
           testSel.options[idx].textContent = `Test Pair ${idx + 1} (${p.symbol} • ${p.htfMinutes}m/${p.ltfMinutes}m)`;
         });
       }
+
+      const calSel = document.getElementById('calPairFilter');
+      if (calSel && calSel.options.length >= DEFAULT_PAIR_PRESETS_UI.length + 1) {
+        pairs.forEach((p, idx) => {
+          calSel.options[idx + 1].textContent = `Pair ${idx + 1}: ${p.symbol} (${p.htfMinutes}m/${p.ltfMinutes}m)`;
+        });
+      }
     }
 
     function updateCronAndEnvDisplay(cfg) {
@@ -1280,6 +1359,271 @@
       });
     }
 
+    // =========================================================================
+    // TRADE CALENDAR HISTORY (BE / TP / SL)
+    // =========================================================================
+    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v1';
+    let tradeHistoryCache = [];
+    {
+      try {
+        const rawHist = localStorage.getItem(LS_HISTORY_KEY);
+        if (rawHist) {
+          const parsed = JSON.parse(rawHist);
+          if (Array.isArray(parsed)) tradeHistoryCache = parsed;
+        }
+      } catch {}
+    }
+
+    function toLocalDateKey(isoOrMs) {
+      const d = new Date(isoOrMs);
+      if (Number.isNaN(d.getTime())) return '';
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    const nowCal = new Date();
+    let calYear = nowCal.getFullYear();
+    let calMonth = nowCal.getMonth(); // 0-indexed
+    let calSelectedDate = toLocalDateKey(nowCal);
+
+    function syncTradeHistory(serverTrades = []) {
+      const byKey = new Map();
+      for (const t of [...(Array.isArray(serverTrades) ? serverTrades : []), ...tradeHistoryCache]) {
+        if (!t || !['TP', 'BE', 'SL'].includes(t.outcome)) continue;
+        const key = t.tradeKey || `${t.pairId || t.symbol}_${t.direction}_${t.filledAt || t.closedAt}_${t.entry50}`;
+        if (!byKey.has(key)) byKey.set(key, { ...t, tradeKey: key });
+      }
+      tradeHistoryCache = Array.from(byKey.values())
+        .sort((a, b) => new Date(b.filledAt || b.closedAt).getTime() - new Date(a.filledAt || a.closedAt).getTime())
+        .slice(0, 2000);
+      try {
+        localStorage.setItem(LS_HISTORY_KEY, JSON.stringify(tradeHistoryCache));
+      } catch {}
+    }
+
+    function formatSignedR(r) {
+      const n = Number(r || 0);
+      if (n === 0) return '0R';
+      const val = Number.isInteger(n) ? n : Number(n.toFixed(1));
+      return `${val > 0 ? '+' : ''}${val}R`;
+    }
+
+    function formatSignedUsd(v) {
+      const n = Number(v || 0);
+      const abs = Math.abs(n).toFixed(2);
+      if (n > 0) return `+$${abs}`;
+      if (n < 0) return `-$${abs}`;
+      return '$0.00';
+    }
+
+    function renderCalendarDayDetails(dateKey, dayTrades) {
+      const titleEl = document.getElementById('calDayTitle');
+      const metaEl = document.getElementById('calDayMeta');
+      const listEl = document.getElementById('calDayList');
+
+      if (!dateKey) {
+        titleEl.textContent = 'Select a day to view trades';
+        metaEl.textContent = '';
+        listEl.innerHTML = '<div class="text-slate-400">No day selected.</div>';
+        return;
+      }
+
+      const [yy, mm, dd] = dateKey.split('-').map(Number);
+      const displayDate = new Date(yy, mm - 1, dd).toLocaleDateString(undefined, {
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
+      titleEl.textContent = `Trades Taken on ${displayDate}`;
+
+      if (!dayTrades.length) {
+        metaEl.textContent = '0 trades';
+        listEl.innerHTML = '<div class="text-slate-400">No closed BE, TP, or SL trades taken on this day.</div>';
+        return;
+      }
+
+      const tpCount = dayTrades.filter((t) => t.outcome === 'TP').length;
+      const beCount = dayTrades.filter((t) => t.outcome === 'BE').length;
+      const slCount = dayTrades.filter((t) => t.outcome === 'SL').length;
+      const netR = dayTrades.reduce((acc, t) => acc + Number(t.rMultiple || 0), 0);
+      metaEl.textContent = `${dayTrades.length} trade${dayTrades.length === 1 ? '' : 's'} • ${tpCount} TP / ${beCount} BE / ${slCount} SL • ${formatSignedR(netR)}`;
+
+      const sorted = [...dayTrades].sort(
+        (a, b) => new Date(a.filledAt || a.closedAt).getTime() - new Date(b.filledAt || b.closedAt).getTime()
+      );
+
+      listEl.innerHTML = sorted.map((t) => {
+        const dec = Number(t.decimals ?? (String(t.symbol).includes('XAG') ? 3 : 2));
+        const takenTime = new Date(t.filledAt || t.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const closedTime = new Date(t.closedAt || t.filledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const dirCls = t.direction === 'LONG' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300';
+        const outBadge = t.outcome === 'TP'
+          ? `bg-emerald-500/20 text-emerald-300 border-emerald-500/40`
+          : (t.outcome === 'BE'
+            ? `bg-sky-500/20 text-sky-300 border-sky-500/40`
+            : `bg-rose-500/20 text-rose-300 border-rose-500/40`);
+        const outText = t.outcome === 'TP'
+          ? `✅ TP (${formatSignedR(t.rMultiple)})`
+          : (t.outcome === 'BE' ? '🛡️ BE (0R)' : '🛑 SL (-1R)');
+        const pnlCls = t.pnlUsd > 0 ? 'text-emerald-300' : (t.pnlUsd < 0 ? 'text-rose-300' : 'text-sky-300');
+        return `
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="mono text-xs px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 font-semibold">Taken ${takenTime}</span>
+                <span class="text-xs px-2 py-0.5 rounded font-semibold ${dirCls}">${t.symbol} ${t.direction} • ${t.htfMinutes ?? 5}m/${t.ltfMinutes ?? 1}m</span>
+                <span class="text-xs px-2 py-0.5 rounded border font-bold ${outBadge}">${outText}</span>
+              </div>
+              <div class="text-xs text-slate-400 mono">
+                Entry: ${Number(t.entry50).toFixed(dec)} • SL: ${Number(t.stopLoss).toFixed(dec)} • Exit: ${Number(t.exitPrice).toFixed(dec)} • Closed: ${closedTime}
+              </div>
+            </div>
+            <div class="text-right mono">
+              <div class="text-sm font-bold ${pnlCls}">${formatSignedUsd(t.pnlUsd)}</div>
+              <div class="text-[11px] text-slate-500">Risk $${Number(t.riskUsd || 0).toFixed(0)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCalendar() {
+      const gridEl = document.getElementById('calGrid');
+      const monthLabelEl = document.getElementById('calMonthLabel');
+      const filterVal = document.getElementById('calPairFilter')?.value || 'ALL';
+      if (!gridEl || !monthLabelEl) return;
+
+      monthLabelEl.textContent = new Date(calYear, calMonth, 1).toLocaleDateString(undefined, {
+        month: 'long',
+        year: 'numeric',
+      });
+
+      const filtered = tradeHistoryCache.filter((t) => filterVal === 'ALL' || t.pairId === filterVal);
+      const byDay = new Map();
+      const monthTrades = [];
+      const monthPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-`;
+
+      for (const t of filtered) {
+        const key = toLocalDateKey(t.filledAt || t.closedAt);
+        if (!key) continue;
+        if (!byDay.has(key)) byDay.set(key, []);
+        byDay.get(key).push(t);
+        if (key.startsWith(monthPrefix)) monthTrades.push(t);
+      }
+
+      const tpTotal = monthTrades.filter((t) => t.outcome === 'TP').length;
+      const beTotal = monthTrades.filter((t) => t.outcome === 'BE').length;
+      const slTotal = monthTrades.filter((t) => t.outcome === 'SL').length;
+      const decided = tpTotal + slTotal;
+      const wrText = decided > 0 ? `${((tpTotal / decided) * 100).toFixed(1)}%` : '--';
+      const netR = monthTrades.reduce((acc, t) => acc + Number(t.rMultiple || 0), 0);
+      const netUsd = monthTrades.reduce((acc, t) => acc + Number(t.pnlUsd || 0), 0);
+
+      document.getElementById('calStatTotal').textContent = String(monthTrades.length);
+      document.getElementById('calStatBreakdown').textContent = `${tpTotal} TP • ${beTotal} BE • ${slTotal} SL`;
+      document.getElementById('calStatWinRate').textContent = wrText;
+      const netREl = document.getElementById('calStatNetR');
+      netREl.textContent = formatSignedR(netR);
+      netREl.className = `text-xl font-bold mono mt-1 ${netR > 0 ? 'text-emerald-400' : (netR < 0 ? 'text-rose-400' : 'text-white')}`;
+      const netUsdEl = document.getElementById('calStatNetUsd');
+      netUsdEl.textContent = formatSignedUsd(netUsd);
+      netUsdEl.className = `text-xl font-bold mono mt-1 ${netUsd > 0 ? 'text-emerald-400' : (netUsd < 0 ? 'text-rose-400' : 'text-white')}`;
+
+      const firstWeekday = new Date(calYear, calMonth, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const todayKey = toLocalDateKey(new Date());
+
+      const cells = [];
+      for (let i = 0; i < firstWeekday; i++) {
+        cells.push('<div class="min-h-[82px] sm:min-h-[96px] rounded-xl bg-slate-950/40 border border-slate-900/60"></div>');
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const key = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const trades = byDay.get(key) || [];
+        const isSelected = key === calSelectedDate;
+        const isToday = key === todayKey;
+        const dayNetR = trades.reduce((acc, t) => acc + Number(t.rMultiple || 0), 0);
+        const dayTp = trades.filter((t) => t.outcome === 'TP').length;
+        const dayBe = trades.filter((t) => t.outcome === 'BE').length;
+        const daySl = trades.filter((t) => t.outcome === 'SL').length;
+
+        let bgCls = 'bg-slate-900/60 border-slate-800 hover:border-slate-600';
+        if (trades.length > 0) {
+          bgCls = dayNetR > 0
+            ? 'bg-emerald-500/10 border-emerald-500/35 hover:border-emerald-400'
+            : (dayNetR < 0
+              ? 'bg-rose-500/10 border-rose-500/35 hover:border-rose-400'
+              : 'bg-sky-500/10 border-sky-500/35 hover:border-sky-400');
+        }
+        const ringCls = isSelected ? 'ring-2 ring-amber-400 border-amber-400' : '';
+        const dayNumCls = isToday ? 'text-amber-300 font-extrabold' : 'text-slate-300 font-semibold';
+        const rCls = dayNetR > 0 ? 'text-emerald-300' : (dayNetR < 0 ? 'text-rose-300' : 'text-sky-300');
+
+        cells.push(`
+          <button type="button" data-cal-day="${key}" class="cal-day-btn text-left min-h-[82px] sm:min-h-[96px] rounded-xl p-2 border transition flex flex-col justify-between ${bgCls} ${ringCls}">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs mono ${dayNumCls}">${day}</span>
+              ${trades.length ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-950/80 text-slate-200 mono">${trades.length}</span>` : ''}
+            </div>
+            ${trades.length ? `
+              <div class="space-y-0.5 mt-1">
+                <div class="text-xs font-bold mono ${rCls}">${formatSignedR(dayNetR)}</div>
+                <div class="text-[10px] text-slate-400 mono leading-tight">
+                  ${dayTp ? `<span class="text-emerald-300">${dayTp}TP</span> ` : ''}${dayBe ? `<span class="text-sky-300">${dayBe}BE</span> ` : ''}${daySl ? `<span class="text-rose-300">${daySl}SL</span>` : ''}
+                </div>
+              </div>
+            ` : '<div class="text-[10px] text-slate-600">—</div>'}
+          </button>
+        `);
+      }
+
+      gridEl.innerHTML = cells.join('');
+      gridEl.querySelectorAll('.cal-day-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          calSelectedDate = btn.dataset.calDay;
+          renderCalendar();
+        });
+      });
+
+      renderCalendarDayDetails(calSelectedDate, byDay.get(calSelectedDate) || []);
+    }
+
+    document.getElementById('calPrevMonth')?.addEventListener('click', () => {
+      calMonth -= 1;
+      if (calMonth < 0) { calMonth = 11; calYear -= 1; }
+      renderCalendar();
+    });
+    document.getElementById('calNextMonth')?.addEventListener('click', () => {
+      calMonth += 1;
+      if (calMonth > 11) { calMonth = 0; calYear += 1; }
+      renderCalendar();
+    });
+    document.getElementById('calTodayBtn')?.addEventListener('click', () => {
+      const now = new Date();
+      calYear = now.getFullYear();
+      calMonth = now.getMonth();
+      calSelectedDate = toLocalDateKey(now);
+      renderCalendar();
+    });
+    document.getElementById('calPairFilter')?.addEventListener('change', renderCalendar);
+    document.getElementById('calClearBtn')?.addEventListener('click', async () => {
+      const res = await fetch('/api/trade-history', { method: 'DELETE', headers: apiHeaders() });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        showToast(d.error || 'Failed to clear calendar history', 'error');
+        return;
+      }
+      tradeHistoryCache = [];
+      try { localStorage.removeItem(LS_HISTORY_KEY); } catch {}
+      renderCalendar();
+      showToast('Calendar trade history cleared.', 'info');
+    });
+    renderCalendar();
+
     async function refreshState({ restoreLocalIfEmpty = false } = {}) {
       const res = await fetch('/api/state', { headers: apiHeaders(), cache: 'no-store' });
       const data = await res.json();
@@ -1331,6 +1675,8 @@
 
       renderStates(data.scannerStates || []);
       renderAlerts(data.alerts || []);
+      syncTradeHistory(data.tradeHistory || []);
+      renderCalendar();
 
       const cronBox = document.getElementById('cronStatusBox');
       if (cronBox) {

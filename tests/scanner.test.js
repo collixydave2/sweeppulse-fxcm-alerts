@@ -575,4 +575,12 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
   assert.ok(btcAlert.textBody.includes('• Risk-to-Reward: 1:10'));
 }
 
+// Test 12: Closed trade events (SL_HIT / BE / TP_HIT) include tradeFillTime for calendar history
+{
+  const beCloseEv = beClosedRes.events.find((e) => e.eventType === 'SL_HIT');
+  assert.ok(beCloseEv, 'beClosedRes should emit SL_HIT event');
+  assert.equal(beCloseEv.isBeStop, true);
+  assert.ok(beCloseEv.tradeFillTime > 0, 'Closed trade event should include tradeFillTime');
+}
+
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');

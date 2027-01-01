@@ -224,6 +224,7 @@ function loadStore() {
     lastCronScanAt: saved.lastCronScanAt || null,
     scannerStates,
     alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
+    tradeHistory: Array.isArray(saved.tradeHistory) ? saved.tradeHistory : [],
   };
   saveStore(store);
   return store;
@@ -389,6 +390,47 @@ async function runScanCycle() {
       store.alerts.unshift(alertDoc);
       if (store.alerts.length > 50) store.alerts.length = 50;
       emittedAlerts.push(alertDoc);
+
+      if (enrichedEv.eventType === 'TP_HIT' || enrichedEv.eventType === 'SL_HIT') {
+        const outcome = enrichedEv.eventType === 'TP_HIT'
+          ? 'TP'
+          : (enrichedEv.isBeStop ? 'BE' : 'SL');
+        const rMultiple = outcome === 'TP' ? Number(pair.targetRR || 10) : (outcome === 'BE' ? 0 : -1);
+        const riskUsd = Number(pair.riskUsd || 0);
+        const pnlUsd = Number((rMultiple * riskUsd).toFixed(2));
+        const filledAt = enrichedEv.tradeFillTime
+          ? new Date(Number(enrichedEv.tradeFillTime) * 1000).toISOString()
+          : nowIso;
+        const closedAt = enrichedEv.barTime
+          ? new Date(Number(enrichedEv.barTime) * 1000).toISOString()
+          : nowIso;
+        const tradeKey = `${pair.id}_${enrichedEv.direction}_${filledAt}_${enrichedEv.entry50}`;
+        if (!Array.isArray(store.tradeHistory)) store.tradeHistory = [];
+        if (!store.tradeHistory.some((t) => t.tradeKey === tradeKey)) {
+          store.tradeHistory.unshift({
+            id: crypto.randomUUID(),
+            tradeKey,
+            pairId: pair.id,
+            symbol: enrichedEv.symbol,
+            tvSymbol: pair.tvSymbol,
+            decimals: pair.decimals,
+            htfMinutes: pair.htfMinutes,
+            ltfMinutes: pair.ltfMinutes,
+            direction: enrichedEv.direction,
+            outcome,
+            rMultiple,
+            riskUsd,
+            pnlUsd,
+            entry50: enrichedEv.entry50,
+            stopLoss: enrichedEv.sweepExtreme,
+            exitPrice: enrichedEv.exitPrice ?? enrichedEv.currentPrice,
+            targetRR: pair.targetRR,
+            filledAt,
+            closedAt,
+          });
+          if (store.tradeHistory.length > 2000) store.tradeHistory.length = 2000;
+        }
+      }
     }
 
     results.push({
@@ -438,7 +480,17 @@ app.get('/api/state', (req, res) => {
     config: sanitizeConfigForClient(store.config, unlocked),
     scannerStates: orderedStates,
     alerts: store.alerts,
+    tradeHistory: Array.isArray(store.tradeHistory) ? store.tradeHistory : [],
   });
+});
+
+app.delete('/api/trade-history', (req, res) => {
+  if (!checkDashboardPin(req)) {
+    return res.status(403).json({ error: 'Invalid Dashboard PIN' });
+  }
+  store.tradeHistory = [];
+  saveStore(store);
+  return res.json({ ok: true, tradeHistory: [] });
 });
 
 app.post('/api/config', (req, res) => {
