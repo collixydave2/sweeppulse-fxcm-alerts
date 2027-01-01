@@ -514,8 +514,9 @@ app.post('/api/backfill-history', async (req, res) => {
 
     const { data: marketMap, tvError } = await loadMarketData(activePairs, {
       twelveDataApiKey: config.twelveDataApiKey || '',
-      bars1mCount: 5500,
-      bars5mCount: 5500,
+      bars1mCount: 10000,
+      bars5mCount: 10000,
+      paginatePages: 3,
       timeoutMs: 25000,
     });
 

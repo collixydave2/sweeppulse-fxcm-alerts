@@ -1814,7 +1814,10 @@
       renderAlerts(data.alerts || []);
       syncTradeHistory(data.tradeHistory || []);
       renderCalendar();
-      if (canEdit && tradeHistoryCache.length === 0 && !sessionStorage.getItem('sweeppulse_autobackfill')) {
+      if (canEdit && !localStorage.getItem('sweeppulse_autobackfill_v2')) {
+        localStorage.setItem('sweeppulse_autobackfill_v2', '1');
+        backfillPastTrades({ silent: true });
+      } else if (canEdit && tradeHistoryCache.length === 0 && !sessionStorage.getItem('sweeppulse_autobackfill')) {
         sessionStorage.setItem('sweeppulse_autobackfill', '1');
         backfillPastTrades({ silent: true });
       }
