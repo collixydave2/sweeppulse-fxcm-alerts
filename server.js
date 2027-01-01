@@ -27,6 +27,7 @@ const DEFAULT_PAIR_PRESETS = [
   { id: 'pair1', symbol: 'XAUUSD', htfMinutes: 5, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 100 },
   { id: 'pair2', symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 100 },
   { id: 'pair3', symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 10 },
+  { id: 'pair4', symbol: 'BTCUSD', htfMinutes: 60, ltfMinutes: 30, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, riskUsd: 100, pointValue: 1, singleActiveSetup: true },
 ];
 
 function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
@@ -59,17 +60,17 @@ function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
     minSlAtrMult: Math.max(0, Math.min(5, Number(incoming.minSlAtrMult ?? fallback.minSlAtrMult ?? 1.0))),
     beTriggerR: Math.max(0, Math.min(5, Number(incoming.beTriggerR ?? fallback.beTriggerR ?? 1.5))),
     targetRR: Math.max(0.5, Math.min(50, Number(incoming.targetRR ?? fallback.targetRR ?? preset.targetRR))),
-    riskUsd: Math.max(0, Number(incoming.riskUsd ?? fallback.riskUsd ?? 100)),
+    riskUsd: Math.max(0, Number(incoming.riskUsd ?? fallback.riskUsd ?? preset.riskUsd ?? 100)),
     pointValue: Math.max(0.01, Number(incoming.pointValue ?? fallback.pointValue ?? preset.pointValue ?? inst.defaultPointValue ?? 100)),
   };
 }
 
 function buildEnvConfig() {
-  const rawSyms = (process.env.SYMBOLS || 'XAUUSD,XAGUSD,NAS100')
+  const rawSyms = (process.env.SYMBOLS || 'XAUUSD,XAGUSD,NAS100,BTCUSD')
     .split(',')
     .map((s) => s.trim().toUpperCase())
     .filter(Boolean);
-  const baseSyms = rawSyms.length ? rawSyms : ['XAUUSD', 'XAGUSD', 'NAS100'];
+  const baseSyms = rawSyms.length ? rawSyms : ['XAUUSD', 'XAGUSD', 'NAS100', 'BTCUSD'];
 
   const base = {
     cronToken: (process.env.SCAN_SECRET || '').trim(),
@@ -120,13 +121,15 @@ function buildEnvConfig() {
     } catch {}
   }
 
-  const pairConfigs = [0, 1, 2].map((idx) => {
-    const preset = DEFAULT_PAIR_PRESETS[idx];
+  const pairConfigs = DEFAULT_PAIR_PRESETS.map((preset, idx) => {
     if (envPairs?.[idx]) {
       return sanitizePairConfig(envPairs[idx], { ...base, ...preset }, idx);
     }
     const sym = baseSyms[idx] || preset.symbol;
-    const isLegacy2SymEnv = !envPairs && process.env.SYMBOLS && rawSyms.length <= 2 && idx === 2;
+    const isLegacy2SymEnv = !envPairs && process.env.SYMBOLS && rawSyms.length <= 2 && idx >= 2;
+    const defaultPv = sym.includes('NAS')
+      ? base.nasContractValue
+      : (sym.includes('BTC') ? 1 : (preset.pointValue ?? base.xauContractValue));
     return sanitizePairConfig(
       {
         id: preset.id,
@@ -135,7 +138,7 @@ function buildEnvConfig() {
         htfMinutes: idx === 0 && process.env.HTF_MINUTES ? base.htfMinutes : preset.htfMinutes,
         ltfMinutes: idx === 0 && process.env.LTF_MINUTES ? base.ltfMinutes : preset.ltfMinutes,
         targetRR: process.env.TARGET_RR ? base.targetRR : preset.targetRR,
-        pointValue: sym.includes('NAS') ? base.nasContractValue : base.xauContractValue,
+        pointValue: defaultPv,
       },
       { ...base, ...preset },
       idx
@@ -170,12 +173,12 @@ function loadStore() {
   if (hasEnvPairsJson) {
     pairConfigs = envCfg.pairConfigs;
   } else if (Array.isArray(savedCfg.pairConfigs) && savedCfg.pairConfigs.length >= 1) {
-    pairConfigs = [0, 1, 2].map((idx) =>
+    pairConfigs = DEFAULT_PAIR_PRESETS.map((_, idx) =>
       sanitizePairConfig(savedCfg.pairConfigs[idx] || {}, envCfg.pairConfigs[idx], idx)
     );
   } else {
     const legacySyms = Array.isArray(savedCfg.symbols) && savedCfg.symbols.length ? savedCfg.symbols : envCfg.symbols;
-    pairConfigs = [0, 1, 2].map((idx) => {
+    pairConfigs = DEFAULT_PAIR_PRESETS.map((_, idx) => {
       const preset = envCfg.pairConfigs[idx];
       const sym = legacySyms[idx] || preset.symbol;
       return sanitizePairConfig(
@@ -189,7 +192,7 @@ function loadStore() {
           targetRR: savedCfg.targetRR ?? preset.targetRR,
           pointValue: sym.includes('NAS')
             ? (savedCfg.nasContractValue ?? envCfg.nasContractValue)
-            : (savedCfg.xauContractValue ?? envCfg.xauContractValue),
+            : (sym.includes('BTC') ? 1 : (savedCfg.xauContractValue ?? envCfg.xauContractValue)),
         },
         preset,
         idx
@@ -446,20 +449,20 @@ app.post('/api/config', (req, res) => {
   const prev = store.config;
   const keepIfMasked = (val, oldVal) => (val === '********' ? oldVal : String(val ?? oldVal ?? '').trim());
 
-  const prevPairs = Array.isArray(prev.pairConfigs) && prev.pairConfigs.length === 3
+  const prevPairs = Array.isArray(prev.pairConfigs) && prev.pairConfigs.length === DEFAULT_PAIR_PRESETS.length
     ? prev.pairConfigs
     : buildEnvConfig().pairConfigs;
 
   let pairConfigs;
   if (Array.isArray(incoming.pairConfigs) && incoming.pairConfigs.length >= 1) {
-    pairConfigs = [0, 1, 2].map((idx) =>
+    pairConfigs = DEFAULT_PAIR_PRESETS.map((_, idx) =>
       sanitizePairConfig(incoming.pairConfigs[idx] || {}, prevPairs[idx], idx)
     );
   } else {
     const symbolsIn = Array.isArray(incoming.symbols) && incoming.symbols.length
       ? incoming.symbols
       : prevPairs.map((p) => p.symbol);
-    pairConfigs = [0, 1, 2].map((idx) =>
+    pairConfigs = DEFAULT_PAIR_PRESETS.map((_, idx) =>
       sanitizePairConfig(
         {
           ...incoming,
@@ -579,7 +582,9 @@ app.post('/api/test-alert', async (req, res) => {
         ? { entry50: 42.185, mssLine: 42.260, sweepExtreme: 42.110, sweptLevel: 42.135, currentPrice: 42.275 }
         : inst.key.includes('NAS')
           ? { entry50: 27385.0, mssLine: 27410.0, sweepExtreme: 27360.0, sweptLevel: 27368.5, currentPrice: 27412.5 }
-          : { entry50: 1.0850, mssLine: 1.0860, sweepExtreme: 1.0840, sweptLevel: 1.0843, currentPrice: 1.0862 };
+          : inst.key.includes('BTC')
+            ? { entry50: 48862.34, mssLine: 49596.25, sweepExtreme: 48128.43, sweptLevel: 48250.00, currentPrice: 48963.25 }
+            : { entry50: 1.0850, mssLine: 1.0860, sweepExtreme: 1.0840, sweptLevel: 1.0843, currentPrice: 1.0862 };
 
     const slDistSample = Math.abs(sample.entry50 - sample.sweepExtreme);
     const tpSample = Number((sample.entry50 + slDistSample * riskConfig.targetRR).toFixed(inst.decimals));

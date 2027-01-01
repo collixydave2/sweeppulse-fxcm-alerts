@@ -14,7 +14,7 @@ services:
       - key: SCANNER_ENABLED
         value: "true"
       - key: SYMBOLS
-        value: XAUUSD,NAS100
+        value: XAUUSD,XAGUSD,NAS100,BTCUSD
       - key: RISK_USD
         value: "100"
       - key: XAU_CONTRACT_VALUE

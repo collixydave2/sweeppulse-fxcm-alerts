@@ -21,10 +21,10 @@
         <div class="flex items-center gap-2.5 flex-wrap">
           <span class="inline-flex h-3 w-3 rounded-full bg-emerald-400 animate-pulse"></span>
           <h1 class="text-xl font-bold tracking-tight text-white">SweepPulse Alert Terminal</h1>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">FXCM Feed • 3 Independent Pairs</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">FXCM &amp; Coinbase • 4 Independent Pairs</span>
         </div>
         <p class="text-sm text-slate-400 mt-1">
-          Monitors <strong class="text-slate-200">3 independent pairs</strong> (Gold, Silver &amp; NAS100 or custom) 24/7 with their own personal Sweep / Intrabar timeframes, R:R targets, quality rules, and lot sizing.
+          Monitors <strong class="text-slate-200">4 independent pairs</strong> (Gold, Silver, NAS100 &amp; BTC Coinbase or custom) 24/7 with their own personal Sweep / Intrabar timeframes, R:R targets, quality rules, and lot sizing.
         </p>
       </div>
       <div id="pinControls" class="hidden flex items-center gap-2">
@@ -65,7 +65,7 @@
       </div>
 
       <!-- Instrument Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         <div class="glass rounded-2xl p-5 space-y-3" data-pair-id="pair1">
           <div class="flex items-center justify-between gap-2">
             <div>
@@ -93,7 +93,7 @@
           </div>
           <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800 text-xs space-y-1">
             <div class="text-slate-400">Setup Status</div>
-            <div class="text-sm font-medium text-emerald-300 state-status">Click "Run Scan Now" to pull live FXCM candles</div>
+            <div class="text-sm font-medium text-emerald-300 state-status">Click "Run Scan Now" to pull live candles</div>
             <div class="text-slate-400 state-levels"></div>
           </div>
         </div>
@@ -125,7 +125,7 @@
           </div>
           <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800 text-xs space-y-1">
             <div class="text-slate-400">Setup Status</div>
-            <div class="text-sm font-medium text-emerald-300 state-status">Click "Run Scan Now" to pull live FXCM candles</div>
+            <div class="text-sm font-medium text-emerald-300 state-status">Click "Run Scan Now" to pull live candles</div>
             <div class="text-slate-400 state-levels"></div>
           </div>
         </div>
@@ -157,7 +157,39 @@
           </div>
           <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800 text-xs space-y-1">
             <div class="text-slate-400">Setup Status</div>
-            <div class="text-sm font-medium text-emerald-300 state-status">Click "Run Scan Now" to pull live FXCM candles</div>
+            <div class="text-sm font-medium text-emerald-300 state-status">Click "Run Scan Now" to pull live candles</div>
+            <div class="text-slate-400 state-levels"></div>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-5 space-y-3" data-pair-id="pair4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs uppercase tracking-wider text-orange-400 font-semibold card-slot-tag">Pair 4</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 mono card-tf-badge">60m / 30m (10R)</span>
+              </div>
+              <h3 class="text-lg font-bold text-white card-title">COINBASE:BTCUSD</h3>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" class="calc-fill-btn hidden text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">Calc Lot</button>
+              <a href="https://www.tradingview.com/chart/?symbol=COINBASE%3ABTCUSD&interval=30" target="_blank" rel="noopener noreferrer"
+                 class="card-chart-link text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Chart ↗</a>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-slate-400">Live Price</div>
+              <div class="text-base font-bold text-white mono state-price">--</div>
+            </div>
+            <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-slate-400 state-pool-label">60m Pool (High / Low)</div>
+              <div class="text-sm font-semibold text-slate-200 mono state-pools">-- / --</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800 text-xs space-y-1">
+            <div class="text-slate-400">Setup Status</div>
+            <div class="text-sm font-medium text-emerald-300 state-status">Click "Run Scan Now" to pull live candles</div>
             <div class="text-slate-400 state-levels"></div>
           </div>
         </div>
@@ -180,6 +212,7 @@
               <option value="XAUUSD">Gold (FX:XAUUSD)</option>
               <option value="XAGUSD">Silver (FX:XAGUSD)</option>
               <option value="NAS100">Nasdaq 100 (FX:NAS100)</option>
+              <option value="BTCUSD">Bitcoin (COINBASE:BTCUSD)</option>
               <option value="CUSTOM">Custom Pair</option>
             </select>
           </label>
@@ -188,7 +221,7 @@
             <select id="calcPreset" class="w-full rounded-lg px-3 py-2 text-sm">
               <option value="100">Standard Metals/FX ($100/pt)</option>
               <option value="5000">Silver Standard 5,000 oz ($5000/pt)</option>
-              <option value="1_xau">FXCM 1 Unit ($1/pt)</option>
+              <option value="1_xau">1 Coin / 1 Unit ($1/pt)</option>
               <option value="10">NAS100 CFD ($10/pt)</option>
               <option value="0.1">FXCM Micronized ($0.10/pt)</option>
               <option value="20">NQ E-Mini Futures ($20/pt)</option>
@@ -275,8 +308,8 @@
       <form id="settingsForm" class="space-y-6">
         <div class="glass rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 class="text-base font-semibold text-white">Independent 3-Pair Setup Rules &amp; Timeframes</h2>
-            <p class="text-xs text-slate-400">Configure Pair 1 (Gold 5m/1m), Pair 2 (Silver 15m/1m), and Pair 3 (NAS100 15m/3m) independently with their own FXCM symbol, timeframes, R:R, lot spec, and quality filters.</p>
+            <h2 class="text-base font-semibold text-white">Independent 4-Pair Setup Rules &amp; Timeframes</h2>
+            <p class="text-xs text-slate-400">Configure Pair 1 (Gold 5m/1m), Pair 2 (Silver 15m/1m), Pair 3 (NAS100 15m/3m), and Pair 4 (BTC Coinbase 60m/30m) independently with their own symbol, timeframes, R:R, lot spec, and quality filters.</p>
           </div>
           <div class="flex flex-wrap items-center gap-3">
             <button type="button" id="applyStructureAllBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">
@@ -295,7 +328,7 @@
           </div>
         </div>
 
-        <div id="pairCardsGrid" class="grid grid-cols-1 xl:grid-cols-3 gap-4"></div>
+        <div id="pairCardsGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
 
         <!-- 4 Alert Channels -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -358,6 +391,7 @@
               <option value="pair1">Test Pair 1</option>
               <option value="pair2">Test Pair 2</option>
               <option value="pair3">Test Pair 3</option>
+              <option value="pair4">Test Pair 4</option>
             </select>
             <select id="testTypeSelect" class="rounded-lg px-2.5 py-2 text-xs">
               <option value="ENTRY">Entry Alert (50%)</option>
@@ -630,6 +664,11 @@
         calcPreset.value = nasVal === 1 ? '1_xau' : nasVal === 0.1 ? '0.1' : nasVal === 20 ? '20' : nasVal === 10 ? '10' : 'custom';
         calcPointValue.value = String(nasVal);
         if (calcSlMode.value === 'distance' && (Number(calcSlDistance.value) === 3.5 || Number(calcSlDistance.value) === 0.15)) calcSlDistance.value = '25.0';
+      } else if (calcSymbol.value === 'BTCUSD') {
+        const btcVal = Number(matchPair?.pointValue ?? 1);
+        calcPreset.value = btcVal === 1 ? '1_xau' : 'custom';
+        calcPointValue.value = String(btcVal);
+        if (calcSlMode.value === 'distance' && (Number(calcSlDistance.value) === 3.5 || Number(calcSlDistance.value) === 0.15 || Number(calcSlDistance.value) === 25)) calcSlDistance.value = '500';
       } else {
         calcPreset.value = 'custom';
       }
@@ -664,7 +703,7 @@
       const norm = String(symbol || 'XAUUSD').toUpperCase();
       calcCustomDecimals = meta.decimals ?? (norm.includes('XAG') ? 3 : 2);
       calcCustomTargetRR = Number(meta.targetRR ?? 10.0);
-      calcSymbol.value = ['XAUUSD', 'XAGUSD', 'NAS100'].includes(norm) ? norm : 'CUSTOM';
+      calcSymbol.value = ['XAUUSD', 'XAGUSD', 'NAS100', 'BTCUSD'].includes(norm) ? norm : 'CUSTOM';
       calcSymbol.dispatchEvent(new Event('change'));
       if (meta.pointValue != null) {
         calcPointValue.value = String(meta.pointValue);
@@ -684,12 +723,13 @@
     recalcLots();
 
     // =========================================================================
-    // INDEPENDENT 3-PAIR FORM BUILDER
+    // INDEPENDENT 4-PAIR FORM BUILDER
     // =========================================================================
     const PAIR_PRESETS = [
       { sym: 'XAUUSD', label: 'Gold (FX:XAUUSD)', pv: 100 },
       { sym: 'XAGUSD', label: 'Silver (FX:XAGUSD)', pv: 100 },
       { sym: 'NAS100', label: 'Nasdaq 100 (FX:NAS100)', pv: 10 },
+      { sym: 'BTCUSD', label: 'Bitcoin — Coinbase (COINBASE:BTCUSD)', pv: 1 },
       { sym: 'EURUSD', label: 'EUR/USD (FX:EURUSD)', pv: 100000 },
       { sym: 'GBPUSD', label: 'GBP/USD (FX:GBPUSD)', pv: 100000 },
       { sym: 'USDJPY', label: 'USD/JPY (FX:USDJPY)', pv: 1000 },
@@ -701,6 +741,7 @@
       { id: 'pair1', enabled: true, symbol: 'XAUUSD', htfMinutes: 5,  ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
       { id: 'pair2', enabled: true, symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
       { id: 'pair3', enabled: true, symbol: 'NAS100', htfMinutes: 15, ltfMinutes: 3, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 10,  allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
+      { id: 'pair4', enabled: true, symbol: 'BTCUSD', htfMinutes: 60, ltfMinutes: 30, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 1,   allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
     ];
 
     function renderPairRuleCards() {
@@ -709,11 +750,10 @@
         .map((p) => `<option value="${p.sym}">${p.label}</option>`)
         .join('') + `<option value="CUSTOM">Custom Symbol...</option>`;
 
-      grid.innerHTML = [0, 1, 2].map((idx) => {
-        const preset = DEFAULT_PAIR_PRESETS_UI[idx];
+      grid.innerHTML = DEFAULT_PAIR_PRESETS_UI.map((preset, idx) => {
         const badgeCls = idx === 0
           ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-          : (idx === 1 ? 'bg-sky-500/15 text-sky-300 border-sky-500/30' : 'bg-purple-500/15 text-purple-300 border-purple-500/30');
+          : (idx === 1 ? 'bg-sky-500/15 text-sky-300 border-sky-500/30' : (idx === 2 ? 'bg-purple-500/15 text-purple-300 border-purple-500/30' : 'bg-orange-500/15 text-orange-300 border-orange-500/30'));
         return `
           <div class="glass rounded-2xl p-5 space-y-4 border border-slate-700/70" data-pair-card="${idx}">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -814,7 +854,7 @@
         `;
       }).join('');
 
-      [0, 1, 2].forEach((idx) => {
+      DEFAULT_PAIR_PRESETS_UI.forEach((_, idx) => {
         const presetEl = document.getElementById(`p${idx}_preset`);
         const symEl = document.getElementById(`p${idx}_symbol`);
         const pvEl = document.getElementById(`p${idx}_pointValue`);
@@ -832,7 +872,7 @@
         });
 
         symEl.addEventListener('input', () => {
-          const clean = symEl.value.trim().toUpperCase().replace(/^FX:/, '');
+          const clean = symEl.value.trim().toUpperCase().replace(/^[A-Z0-9_]+:/, '');
           const match = PAIR_PRESETS.find((p) => p.sym === clean);
           presetEl.value = match ? match.sym : 'CUSTOM';
         });
@@ -878,7 +918,7 @@
         if ([cfg.cronToken, ch.telegramBotToken, ch.discordWebhookUrl, ch.resendApiKey, ch.smtpPass].includes('********')) {
           return;
         }
-        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify({ ...cfg, schemaVersion: 3 }));
+        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify({ ...cfg, schemaVersion: 4 }));
       } catch {}
     }
 
@@ -893,28 +933,29 @@
 
     function normalizePairListFromConfig(cfg) {
       if (Array.isArray(cfg?.pairConfigs) && cfg.pairConfigs.length >= 1) {
-        return [0, 1, 2].map((idx) => cfg.pairConfigs[idx] || { ...DEFAULT_PAIR_PRESETS_UI[idx] });
+        return DEFAULT_PAIR_PRESETS_UI.map((preset, idx) => cfg.pairConfigs[idx] || { ...preset });
       }
-      const syms = Array.isArray(cfg?.symbols) && cfg.symbols.length ? cfg.symbols : ['XAUUSD', 'XAGUSD', 'NAS100'];
-      return [0, 1, 2].map((idx) => {
-        const preset = DEFAULT_PAIR_PRESETS_UI[idx];
+      const syms = Array.isArray(cfg?.symbols) && cfg.symbols.length ? cfg.symbols : ['XAUUSD', 'XAGUSD', 'NAS100', 'BTCUSD'];
+      return DEFAULT_PAIR_PRESETS_UI.map((preset, idx) => {
         const sym = syms[idx] || preset.symbol;
         return {
           ...preset,
           symbol: sym,
-          enabled: idx < syms.length || idx < 3,
+          enabled: idx < syms.length || idx < DEFAULT_PAIR_PRESETS_UI.length,
           htfMinutes: idx === 0 ? (cfg?.htfMinutes ?? preset.htfMinutes) : preset.htfMinutes,
           ltfMinutes: idx === 0 ? (cfg?.ltfMinutes ?? preset.ltfMinutes) : preset.ltfMinutes,
           targetRR: cfg?.targetRR ?? preset.targetRR,
           riskUsd: cfg?.riskUsd ?? 100,
-          pointValue: sym.includes('NAS') ? (cfg?.nasContractValue ?? 10) : (cfg?.xauContractValue ?? 100),
+          pointValue: sym.includes('NAS') ? (cfg?.nasContractValue ?? 10) : (sym.includes('BTC') ? 1 : (cfg?.xauContractValue ?? 100)),
         };
       });
     }
 
     function formatTvSymbolDisplay(rawSym) {
       const s = String(rawSym || 'XAUUSD').trim().toUpperCase();
-      return s.includes(':') ? s : `FX:${s}`;
+      if (s.includes(':')) return s;
+      if (s === 'BTCUSD') return 'COINBASE:BTCUSD';
+      return `FX:${s}`;
     }
 
     function updateMonitorCardHeaders(cfg) {
@@ -935,7 +976,7 @@
       });
 
       const testSel = document.getElementById('testPairSelect');
-      if (testSel && testSel.options.length >= 3) {
+      if (testSel && testSel.options.length >= DEFAULT_PAIR_PRESETS_UI.length) {
         pairs.forEach((p, idx) => {
           testSel.options[idx].textContent = `Test Pair ${idx + 1} (${p.symbol} • ${p.htfMinutes}m/${p.ltfMinutes}m)`;
         });
@@ -999,7 +1040,7 @@
         document.getElementById(`p${idx}_enabled`).checked = p.enabled !== false;
         const symClean = String(p.symbol || preset.symbol).toUpperCase();
         document.getElementById(`p${idx}_symbol`).value = symClean;
-        const presetMatch = PAIR_PRESETS.find((pr) => pr.sym === symClean.replace(/^FX:/, ''));
+        const presetMatch = PAIR_PRESETS.find((pr) => pr.sym === symClean.replace(/^[A-Z0-9_]+:/, ''));
         document.getElementById(`p${idx}_preset`).value = presetMatch ? presetMatch.sym : 'CUSTOM';
         document.getElementById(`p${idx}_htfMinutes`).value = p.htfMinutes ?? preset.htfMinutes;
         document.getElementById(`p${idx}_ltfMinutes`).value = p.ltfMinutes ?? preset.ltfMinutes;
@@ -1011,8 +1052,8 @@
         document.getElementById(`p${idx}_targetRR`).value = p.targetRR ?? preset.targetRR;
         document.getElementById(`p${idx}_minSlAtr`).value = p.minSlAtrMult ?? 1.0;
         document.getElementById(`p${idx}_beTriggerR`).value = p.beTriggerR ?? 1.5;
-        document.getElementById(`p${idx}_riskUsd`).value = p.riskUsd ?? 100;
-        document.getElementById(`p${idx}_pointValue`).value = p.pointValue ?? (symClean.includes('NAS') ? 10 : 100);
+        document.getElementById(`p${idx}_riskUsd`).value = p.riskUsd ?? preset.riskUsd ?? 100;
+        document.getElementById(`p${idx}_pointValue`).value = p.pointValue ?? (symClean.includes('NAS') ? 10 : (symClean.includes('BTC') ? 1 : 100));
         document.getElementById(`p${idx}_allowLongs`).checked = p.allowLongs !== false;
         document.getElementById(`p${idx}_allowShorts`).checked = p.allowShorts !== false;
         document.getElementById(`p${idx}_singleSetup`).checked = p.singleActiveSetup !== false;
@@ -1044,8 +1085,7 @@
     }
 
     function readConfigForm() {
-      const pairConfigs = [0, 1, 2].map((idx) => {
-        const preset = DEFAULT_PAIR_PRESETS_UI[idx];
+      const pairConfigs = DEFAULT_PAIR_PRESETS_UI.map((preset, idx) => {
         const id = preset.id;
         const symbol = (document.getElementById(`p${idx}_symbol`).value || preset.symbol).trim().toUpperCase();
         return {
@@ -1126,7 +1166,7 @@
 
     function renderStates(docs) {
       for (const s of docs) {
-        const pairId = s.pairId || (s.symbol === 'XAUUSD' ? 'pair1' : (s.symbol === 'XAGUSD' ? 'pair2' : 'pair3'));
+        const pairId = s.pairId || (s.symbol === 'XAUUSD' ? 'pair1' : (s.symbol === 'XAGUSD' ? 'pair2' : (s.symbol === 'BTCUSD' ? 'pair4' : 'pair3')));
         const card = document.querySelector(`[data-pair-id="${pairId}"]`);
         if (!card) continue;
         const dec = Number(s.decimals ?? 2);
@@ -1259,7 +1299,7 @@
         for (const [k, v] of Object.entries(localCfg.channels || {})) {
           if (!mergedChannels[k] && v !== undefined && v !== '') mergedChannels[k] = v;
         }
-        const useLocalPairs = Array.isArray(localCfg.pairConfigs) && localCfg.pairConfigs.length >= 3 && (localCfg.schemaVersion || 0) >= 3;
+        const useLocalPairs = Array.isArray(localCfg.pairConfigs) && localCfg.pairConfigs.length >= 4 && (localCfg.schemaVersion || 0) >= 4;
         const mergedRestore = {
           ...data.config,
           ...(useLocalPairs ? localCfg : {}),
@@ -1279,7 +1319,7 @@
           currentConfig = synced.config;
           fillConfigForm(currentConfig);
           saveConfigLocal({ ...currentConfig, savedByUser: true });
-          showToast('Restored your saved alert channels onto the 3-pair setup and synced to server.', 'info');
+          showToast('Restored your saved alert channels onto the 4-pair setup and synced to server.', 'info');
         }
       } else {
         currentConfig = data.config;
@@ -1359,7 +1399,7 @@
       updateMonitorCardHeaders(currentConfig);
       calcRiskUsd.value = currentConfig.pairConfigs?.[0]?.riskUsd ?? currentConfig.riskUsd ?? 100;
       recalcLots();
-      const msg = 'All 3 independent pair settings saved! Copy the .env block in the 24/7 tab into Render -> Environment to keep them permanently.';
+      const msg = 'All 4 independent pair settings saved! Copy the .env block in the 24/7 tab into Render -> Environment to keep them permanently.';
       showToast(msg, 'success');
       showInlineStatus(msg, 'success');
       return true;
@@ -1378,7 +1418,7 @@
       };
       fillConfigForm(updatedCfg);
       await saveConfig();
-      showToast('Applied Sweep Pivot = 2, Sweep Pool Levels = 6, Intrabar Swing = 6 across all 3 pairs.', 'success');
+      showToast('Applied Sweep Pivot = 2, Sweep Pool Levels = 6, Intrabar Swing = 6 across all 4 pairs.', 'success');
     });
 
     document.getElementById('applyRrAllBtn').addEventListener('click', async () => {
@@ -1393,7 +1433,7 @@
       };
       fillConfigForm(updatedCfg);
       await saveConfig();
-      showToast('Applied 1:10 R:R (10.0) across all 3 pairs.', 'success');
+      showToast('Applied 1:10 R:R (10.0) across all 4 pairs.', 'success');
     });
 
     document.getElementById('resetDefaultPairsBtn').addEventListener('click', async () => {
@@ -1404,7 +1444,7 @@
       };
       fillConfigForm(resetCfg);
       await saveConfig();
-      showToast('Reset Pair 1 (Gold 5m/1m 10R), Pair 2 (Silver 15m/1m 10R), and Pair 3 (NAS100 15m/3m 10R) defaults.', 'success');
+      showToast('Reset Pair 1 (Gold 5m/1m 10R), Pair 2 (Silver 15m/1m 10R), Pair 3 (NAS100 15m/3m 10R), and Pair 4 (BTC Coinbase 60m/30m 10R) defaults.', 'success');
     });
 
     document.getElementById('settingsForm').addEventListener('submit', async (e) => {
@@ -1420,7 +1460,7 @@
         if (!(await saveConfig())) return;
         const pairId = document.getElementById('testPairSelect')?.value || 'pair1';
         const testType = document.getElementById('testTypeSelect')?.value || 'ENTRY';
-        const pairNum = pairId === 'pair3' ? '3' : (pairId === 'pair2' ? '2' : '1');
+        const pairNum = pairId.replace('pair', '') || '1';
         const typeMap = { BE: 'Breakeven', SL: 'SL Hit', TP: 'TP Hit', EXPIRED: 'Expired Setup', ENTRY: 'Entry' };
         const typeLabel = typeMap[testType] || 'Entry';
         showInlineStatus(`Dispatching ${typeLabel} test alert for Pair ${pairNum}...`, 'info');

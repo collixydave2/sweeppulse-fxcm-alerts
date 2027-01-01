@@ -539,4 +539,40 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
   assert.ok(!tpTest.textBody.includes('MARKET STRUCTURE'));
 }
 
+// Test 11: BTCUSD (COINBASE:BTCUSD) instrument resolution and 60M/30M 10R alert formatting
+{
+  const btc = resolveInstrument('BTCUSD', { ltfMinutes: 30 });
+  assert.equal(btc.tvSymbol, 'COINBASE:BTCUSD');
+  assert.equal(btc.decimals, 2);
+  assert.equal(btc.defaultPointValue, 1);
+  assert.ok(btc.tvChartUrl.includes('COINBASE%3ABTCUSD'));
+  assert.ok(btc.tvChartUrl.includes('interval=30'));
+
+  const btcFromTv = resolveInstrument('COINBASE:BTCUSD', { ltfMinutes: 30 });
+  assert.equal(btcFromTv.key, 'BTCUSD');
+  assert.equal(btcFromTv.tvSymbol, 'COINBASE:BTCUSD');
+
+  const btcAlert = buildAlertContent(
+    {
+      symbol: 'BTCUSD',
+      tvSymbol: 'COINBASE:BTCUSD',
+      direction: 'LONG',
+      eventType: 'ENTRY_50_TAPPED',
+      htfMinutes: 60,
+      ltfMinutes: 30,
+      targetRR: 10,
+      entry50: 48862.34,
+      sweepExtreme: 48128.43,
+      sweptLevel: 48250.00,
+      mssLine: 49596.25,
+      currentPrice: 48963.25,
+    },
+    { riskUsd: 100, pointValue: 1, targetRR: 10 }
+  );
+  assert.equal(btcAlert.headline, '⚡ BTC BUY ALERT | BTCUSD');
+  assert.ok(btcAlert.textBody.includes('• 60M Liquidity Sweep: 48250.00'));
+  assert.ok(btcAlert.textBody.includes('• 30M MSS / CHoCH: 49596.25'));
+  assert.ok(btcAlert.textBody.includes('• Risk-to-Reward: 1:10'));
+}
+
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');
