@@ -532,7 +532,7 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
     },
     { riskUsd: 10, pointValue: 100, targetRR: 10 }
   );
-  assert.equal(tpTest.headline, '🧪 TEST — 🏆 TAKE PROFIT HIT | XAUUSD');
+  assert.equal(tpTest.headline, '🧪 TEST — ✅ TAKE PROFIT HIT | XAUUSD');
   assert.ok(tpTest.textBody.includes('TRADE OUTCOME'));
   assert.ok(tpTest.textBody.includes('• TP Hit: 3593.50'));
   assert.ok(tpTest.textBody.includes('• Result: +10R (+$70)'));
