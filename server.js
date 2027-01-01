@@ -293,6 +293,57 @@ function computeAlertLotMeta(ev, riskConfig) {
   };
 }
 
+function appendClosedTradeToHistory(pair, ev, nowIso = new Date().toISOString()) {
+  if (!ev || (ev.eventType !== 'TP_HIT' && ev.eventType !== 'SL_HIT')) return false;
+  const outcome = ev.eventType === 'TP_HIT' ? 'TP' : (ev.isBeStop ? 'BE' : 'SL');
+  const rMultiple = outcome === 'TP' ? Number(pair.targetRR || 10) : (outcome === 'BE' ? 0 : -1);
+  const riskUsd = Number(pair.riskUsd || 0);
+  const pnlUsd = Number((rMultiple * riskUsd).toFixed(2));
+  const filledAt = ev.tradeFillTime
+    ? new Date(Number(ev.tradeFillTime) * 1000).toISOString()
+    : nowIso;
+  const closedAt = ev.barTime
+    ? new Date(Number(ev.barTime) * 1000).toISOString()
+    : nowIso;
+  const tradeKey = `${pair.id}_${ev.direction}_${filledAt}_${ev.entry50}`;
+  if (!Array.isArray(store.tradeHistory)) store.tradeHistory = [];
+  if (store.tradeHistory.some((t) => t.tradeKey === tradeKey)) return false;
+
+  store.tradeHistory.push({
+    id: crypto.randomUUID(),
+    tradeKey,
+    pairId: pair.id,
+    symbol: pair.symbol,
+    tvSymbol: pair.tvSymbol,
+    decimals: pair.decimals,
+    htfMinutes: pair.htfMinutes,
+    ltfMinutes: pair.ltfMinutes,
+    direction: ev.direction,
+    outcome,
+    rMultiple,
+    riskUsd,
+    pnlUsd,
+    entry50: ev.entry50,
+    stopLoss: ev.sweepExtreme,
+    exitPrice: ev.exitPrice ?? ev.currentPrice,
+    targetRR: pair.targetRR,
+    filledAt,
+    closedAt,
+  });
+  return true;
+}
+
+function finalizeTradeHistoryOrder() {
+  if (!Array.isArray(store.tradeHistory)) {
+    store.tradeHistory = [];
+    return;
+  }
+  store.tradeHistory.sort(
+    (a, b) => new Date(b.filledAt || b.closedAt).getTime() - new Date(a.filledAt || a.closedAt).getTime()
+  );
+  if (store.tradeHistory.length > 2000) store.tradeHistory.length = 2000;
+}
+
 async function runScanCycle() {
   const config = store.config;
   const activePairs = (Array.isArray(config.pairConfigs) && config.pairConfigs.length
@@ -316,7 +367,7 @@ async function runScanCycle() {
       continue;
     }
 
-    const { nextState, events } = evaluateSetup({
+    const { nextState, events, closedTrades = [] } = evaluateSetup({
       symbol: pair.symbol,
       bars1m: market.bars1m,
       bars5m: market.bars5m,
@@ -347,6 +398,10 @@ async function runScanCycle() {
       dataSource: market.source,
       updatedAt: nowIso,
     };
+
+    for (const ct of closedTrades) {
+      appendClosedTradeToHistory(pair, ct, nowIso);
+    }
 
     for (const ev of events) {
       const enrichedEv = {
@@ -391,46 +446,7 @@ async function runScanCycle() {
       if (store.alerts.length > 50) store.alerts.length = 50;
       emittedAlerts.push(alertDoc);
 
-      if (enrichedEv.eventType === 'TP_HIT' || enrichedEv.eventType === 'SL_HIT') {
-        const outcome = enrichedEv.eventType === 'TP_HIT'
-          ? 'TP'
-          : (enrichedEv.isBeStop ? 'BE' : 'SL');
-        const rMultiple = outcome === 'TP' ? Number(pair.targetRR || 10) : (outcome === 'BE' ? 0 : -1);
-        const riskUsd = Number(pair.riskUsd || 0);
-        const pnlUsd = Number((rMultiple * riskUsd).toFixed(2));
-        const filledAt = enrichedEv.tradeFillTime
-          ? new Date(Number(enrichedEv.tradeFillTime) * 1000).toISOString()
-          : nowIso;
-        const closedAt = enrichedEv.barTime
-          ? new Date(Number(enrichedEv.barTime) * 1000).toISOString()
-          : nowIso;
-        const tradeKey = `${pair.id}_${enrichedEv.direction}_${filledAt}_${enrichedEv.entry50}`;
-        if (!Array.isArray(store.tradeHistory)) store.tradeHistory = [];
-        if (!store.tradeHistory.some((t) => t.tradeKey === tradeKey)) {
-          store.tradeHistory.unshift({
-            id: crypto.randomUUID(),
-            tradeKey,
-            pairId: pair.id,
-            symbol: enrichedEv.symbol,
-            tvSymbol: pair.tvSymbol,
-            decimals: pair.decimals,
-            htfMinutes: pair.htfMinutes,
-            ltfMinutes: pair.ltfMinutes,
-            direction: enrichedEv.direction,
-            outcome,
-            rMultiple,
-            riskUsd,
-            pnlUsd,
-            entry50: enrichedEv.entry50,
-            stopLoss: enrichedEv.sweepExtreme,
-            exitPrice: enrichedEv.exitPrice ?? enrichedEv.currentPrice,
-            targetRR: pair.targetRR,
-            filledAt,
-            closedAt,
-          });
-          if (store.tradeHistory.length > 2000) store.tradeHistory.length = 2000;
-        }
-      }
+      appendClosedTradeToHistory(pair, enrichedEv, nowIso);
     }
 
     results.push({
@@ -452,6 +468,7 @@ async function runScanCycle() {
     });
   }
 
+  finalizeTradeHistoryOrder();
   saveStore(store);
   return { scannedAt: new Date().toISOString(), results, emittedAlerts };
 }
@@ -482,6 +499,75 @@ app.get('/api/state', (req, res) => {
     alerts: store.alerts,
     tradeHistory: Array.isArray(store.tradeHistory) ? store.tradeHistory : [],
   });
+});
+
+app.post('/api/backfill-history', async (req, res) => {
+  if (!checkDashboardPin(req)) {
+    return res.status(403).json({ error: 'Invalid Dashboard PIN' });
+  }
+  try {
+    const config = store.config;
+    const activePairs = (Array.isArray(config.pairConfigs) && config.pairConfigs.length
+      ? config.pairConfigs
+      : buildEnvConfig().pairConfigs
+    ).filter((p) => p.enabled !== false);
+
+    const { data: marketMap, tvError } = await loadMarketData(activePairs, {
+      twelveDataApiKey: config.twelveDataApiKey || '',
+      bars1mCount: 5500,
+      bars5mCount: 5500,
+      timeoutMs: 25000,
+    });
+
+    const nowIso = new Date().toISOString();
+    let added = 0;
+    const coverage = [];
+
+    for (const pair of activePairs) {
+      const market = marketMap[pair.id];
+      if (!market) {
+        coverage.push({ pairId: pair.id, symbol: pair.symbol, ok: false, error: tvError || 'Unavailable' });
+        continue;
+      }
+      const { closedTrades = [] } = evaluateSetup({
+        symbol: pair.symbol,
+        bars1m: market.bars1m,
+        bars5m: market.bars5m,
+        prevState: null,
+        settings: pair,
+      });
+      let pairAdded = 0;
+      for (const ct of closedTrades) {
+        if (appendClosedTradeToHistory(pair, ct, nowIso)) {
+          added += 1;
+          pairAdded += 1;
+        }
+      }
+      const earliestSec = market.bars1m?.[0]?.time;
+      coverage.push({
+        pairId: pair.id,
+        symbol: pair.symbol,
+        ok: true,
+        bars: market.bars1m?.length || 0,
+        earliestAt: earliestSec ? new Date(earliestSec * 1000).toISOString() : null,
+        foundClosed: closedTrades.length,
+        added: pairAdded,
+      });
+    }
+
+    finalizeTradeHistoryOrder();
+    saveStore(store);
+    return res.json({
+      ok: true,
+      added,
+      total: store.tradeHistory.length,
+      coverage,
+      tradeHistory: store.tradeHistory,
+    });
+  } catch (err) {
+    console.error('/api/backfill-history error:', err);
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 app.delete('/api/trade-history', (req, res) => {

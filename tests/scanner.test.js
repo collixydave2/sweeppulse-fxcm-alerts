@@ -583,4 +583,23 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
   assert.ok(beCloseEv.tradeFillTime > 0, 'Closed trade event should include tradeFillTime');
 }
 
+// Test 13: Historical replay (prevState: null) populates closedTrades without emitting live alerts
+{
+  const replayRes = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: [
+      ...bars1mBeCheck,
+      { time: t0 + 3180, open: 105.6, high: 105.7, low: 100.9, close: 101.2, volume: 50 },
+    ],
+    bars5m: bars5mWithSecondSweep,
+    prevState: null,
+    settings: { htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, beTriggerR: 1.5 },
+    nowSec: t0 + 3240,
+  });
+  assert.equal(replayRes.events.length, 0, 'Initial replay should not emit live alerts');
+  assert.ok(Array.isArray(replayRes.closedTrades) && replayRes.closedTrades.length >= 1, 'Initial replay should return closedTrades');
+  assert.equal(replayRes.closedTrades[0].eventType, 'SL_HIT');
+  assert.equal(replayRes.closedTrades[0].isBeStop, true);
+}
+
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');

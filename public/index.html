@@ -486,9 +486,11 @@
             <button type="button" id="calNextMonth" class="px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 rounded-r-lg">→</button>
           </div>
           <button type="button" id="calTodayBtn" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-semibold">Today</button>
+          <button type="button" id="calBackfillBtn" class="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition">Sync Past Trades</button>
           <button type="button" id="calClearBtn" class="px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold">Clear History</button>
         </div>
       </div>
+      <div id="calSyncStatus" class="hidden rounded-xl p-3 text-xs border bg-slate-900/90 border-slate-700 text-slate-300"></div>
 
       <!-- Monthly Summary Strip -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1610,6 +1612,46 @@
       renderCalendar();
     });
     document.getElementById('calPairFilter')?.addEventListener('change', renderCalendar);
+    async function backfillPastTrades({ silent = false } = {}) {
+      const btn = document.getElementById('calBackfillBtn');
+      const statusEl = document.getElementById('calSyncStatus');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Syncing...';
+      }
+      try {
+        const res = await fetch('/api/backfill-history', { method: 'POST', headers: apiHeaders() });
+        const data = await res.json();
+        if (!res.ok) {
+          if (!silent) showToast(data.error || 'Failed to sync past trades', 'error');
+          return;
+        }
+        syncTradeHistory(data.tradeHistory || []);
+        renderCalendar();
+        const covParts = (data.coverage || []).map((c) => {
+          if (!c.ok) return `${c.symbol}: ${c.error}`;
+          const fromStr = c.earliestAt ? new Date(c.earliestAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '--';
+          return `${c.symbol} (from ${fromStr}: ${c.foundClosed} trades)`;
+        });
+        if (statusEl && covParts.length) {
+          statusEl.textContent = `Feed history coverage — ${covParts.join(' • ')}`;
+          statusEl.classList.remove('hidden');
+        }
+        if (!silent) {
+          showToast(`Synced ${data.added} new past trades (${data.total} total closed trades in calendar).`, 'success');
+        }
+      } catch (err) {
+        if (!silent) showToast(`Sync error: ${err.message}`, 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Sync Past Trades';
+        }
+      }
+    }
+
+    document.getElementById('calBackfillBtn')?.addEventListener('click', () => backfillPastTrades({ silent: false }));
+
     document.getElementById('calClearBtn')?.addEventListener('click', async () => {
       const res = await fetch('/api/trade-history', { method: 'DELETE', headers: apiHeaders() });
       if (!res.ok) {
@@ -1677,6 +1719,10 @@
       renderAlerts(data.alerts || []);
       syncTradeHistory(data.tradeHistory || []);
       renderCalendar();
+      if (canEdit && tradeHistoryCache.length === 0 && !sessionStorage.getItem('sweeppulse_autobackfill')) {
+        sessionStorage.setItem('sweeppulse_autobackfill', '1');
+        backfillPastTrades({ silent: true });
+      }
 
       const cronBox = document.getElementById('cronStatusBox');
       if (cronBox) {
