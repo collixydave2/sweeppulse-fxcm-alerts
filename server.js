@@ -127,7 +127,17 @@ function buildEnvConfig() {
 
   const pairConfigs = DEFAULT_PAIR_PRESETS.map((preset, idx) => {
     if (envPairs?.[idx]) {
-      return sanitizePairConfig(envPairs[idx], { ...base, ...preset }, idx);
+      const envPair = { ...envPairs[idx] };
+      if (
+        idx === 2 &&
+        String(envPair.symbol || '').trim().toUpperCase().replace(/^[A-Z0-9_]+:/, '') === 'NAS100' &&
+        Number(envPair.htfMinutes) === 15 &&
+        [1, 3].includes(Number(envPair.ltfMinutes || 1))
+      ) {
+        envPair.htfMinutes = 3;
+        envPair.ltfMinutes = 1;
+      }
+      return sanitizePairConfig(envPair, { ...base, ...preset }, idx);
     }
     const sym = baseSyms[idx] || preset.symbol;
     const isLegacy2SymEnv = !envPairs && process.env.SYMBOLS && rawSyms.length <= 2 && idx >= 2;
@@ -174,7 +184,7 @@ function loadStore() {
 
   const hasEnvPairsJson = Boolean(process.env.PAIRS_JSON);
   let pairConfigs;
-  if (hasEnvPairsJson) {
+  if (hasEnvPairsJson && !saved.hasRuntimeSave) {
     pairConfigs = envCfg.pairConfigs;
   } else if (Array.isArray(savedCfg.pairConfigs) && savedCfg.pairConfigs.length >= 1) {
     pairConfigs = DEFAULT_PAIR_PRESETS.map((_, idx) =>
@@ -224,7 +234,7 @@ function loadStore() {
 
   let tradeHistory = Array.isArray(saved.tradeHistory) ? saved.tradeHistory : [];
   let lastBackfillCoverage = Array.isArray(saved.lastBackfillCoverage) ? saved.lastBackfillCoverage : [];
-  if (!saved.nas3m1mMigrated && !hasEnvPairsJson && pairConfigs[2]?.symbol === 'NAS100' && pairConfigs[2].htfMinutes === 15 && pairConfigs[2].ltfMinutes === 3) {
+  if (!saved.nas3m1mMigratedV2 && pairConfigs[2]?.symbol === 'NAS100' && pairConfigs[2].htfMinutes === 15 && [1, 3].includes(pairConfigs[2].ltfMinutes)) {
     pairConfigs[2] = sanitizePairConfig({ ...pairConfigs[2], htfMinutes: 3, ltfMinutes: 1 }, pairConfigs[2], 2);
     delete scannerStates.pair3;
     tradeHistory = tradeHistory.filter((t) => t.pairId !== 'pair3');
@@ -234,7 +244,7 @@ function loadStore() {
   const store = {
     config,
     hasRuntimeSave: Boolean(saved.hasRuntimeSave),
-    nas3m1mMigrated: true,
+    nas3m1mMigratedV2: true,
     lastCronScanAt: saved.lastCronScanAt || null,
     scannerStates,
     alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
