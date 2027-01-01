@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import express from 'express';
 import { INSTRUMENTS, resolveInstrument, loadMarketData } from './lib/marketData.js';
-import { evaluateSetup } from './lib/scanner.js';
+import { evaluateSetup, buildPineHybridLtfBars } from './lib/scanner.js';
 import { dispatchAlert } from './lib/notifier.js';
 import { calculateLotSize } from './lib/lotCalculator.js';
 import { buildPairBarsFromCsv } from './lib/tvCsvImport.js';
@@ -358,6 +358,10 @@ async function runScanCycle() {
 
   const { data: marketMap, tvError } = await loadMarketData(activePairs, {
     twelveDataApiKey: config.twelveDataApiKey || '',
+    bars1mCount: 1500,
+    bars5mCount: 1500,
+    timeoutMs: 18000,
+    sequential: false,
   });
 
   const results = [];
@@ -372,9 +376,10 @@ async function runScanCycle() {
       continue;
     }
 
+    const evalLtfBars = buildPineHybridLtfBars(market.bars1m, market.bars5m);
     const { nextState, events, closedTrades = [] } = evaluateSetup({
       symbol: pair.symbol,
-      bars1m: market.bars1m,
+      bars1m: evalLtfBars,
       bars5m: market.bars5m,
       prevState,
       settings: pair,
@@ -518,62 +523,96 @@ app.post('/api/backfill-history', async (req, res) => {
       : buildEnvConfig().pairConfigs
     ).filter((p) => p.enabled !== false);
 
-    const { data: marketMap, tvError } = await loadMarketData(activePairs, {
-      twelveDataApiKey: config.twelveDataApiKey || '',
-      bars1mCount: 10000,
-      bars5mCount: 10000,
-      paginatePages: 3,
-      timeoutMs: 25000,
-    });
-
     const nowIso = new Date().toISOString();
     let added = 0;
     const coverage = [];
 
     for (const pair of activePairs) {
-      const market = marketMap[pair.id];
+      let market = null;
+      let pairError = null;
+      try {
+        const loaded = await loadMarketData([pair], {
+          twelveDataApiKey: config.twelveDataApiKey || '',
+          bars1mCount: 10000,
+          bars5mCount: 10000,
+          paginatePages: 4,
+          timeoutMs: 25000,
+          sequential: true,
+        });
+        market = loaded.data?.[pair.id] || null;
+        pairError = loaded.tvError || null;
+      } catch (err) {
+        pairError = err.message;
+      }
+
       if (!market) {
         coverage.push({
           pairId: pair.id,
           symbol: pair.symbol,
+          tvSymbol: pair.tvSymbol,
           htfMinutes: pair.htfMinutes,
           ltfMinutes: pair.ltfMinutes,
           ok: false,
-          error: tvError || 'Unavailable',
+          error: pairError || 'Unavailable',
         });
         continue;
       }
+
+      const evalLtfBars = buildPineHybridLtfBars(market.bars1m, market.bars5m);
       const { closedTrades = [] } = evaluateSetup({
         symbol: pair.symbol,
-        bars1m: market.bars1m,
+        bars1m: evalLtfBars,
         bars5m: market.bars5m,
         prevState: null,
         settings: pair,
       });
-      let pairAdded = 0;
+
+      const earliestEvalSec = evalLtfBars[0]?.time;
+      const latestEvalSec = evalLtfBars.at(-1)?.time;
+      const beforeKeys = new Set(
+        (store.tradeHistory || []).filter((t) => t.pairId === pair.id).map((t) => t.tradeKey)
+      );
+      if (Array.isArray(store.tradeHistory) && earliestEvalSec && latestEvalSec) {
+        store.tradeHistory = store.tradeHistory.filter((t) => {
+          if (t.pairId !== pair.id) return true;
+          const ms = Date.parse(t.filledAt || t.closedAt);
+          if (!Number.isFinite(ms)) return true;
+          const sec = Math.floor(ms / 1000);
+          return sec < earliestEvalSec || sec > latestEvalSec;
+        });
+      }
+
+      let pairNewlyAdded = 0;
       for (const ct of closedTrades) {
         if (appendClosedTradeToHistory(pair, ct, nowIso)) {
-          added += 1;
-          pairAdded += 1;
+          const fillIso = ct.tradeFillTime ? new Date(Number(ct.tradeFillTime) * 1000).toISOString() : nowIso;
+          const key = `${pair.id}_${ct.direction}_${fillIso}_${ct.entry50}`;
+          if (!beforeKeys.has(key)) {
+            added += 1;
+            pairNewlyAdded += 1;
+          }
         }
       }
-      const earliestSec = market.bars1m?.[0]?.time;
+
+      const ltfEarliestSec = market.bars1m?.[0]?.time;
       const latestSec = market.bars1m?.at(-1)?.time;
       const htfEarliestSec = market.bars5m?.[0]?.time;
       coverage.push({
         pairId: pair.id,
         symbol: pair.symbol,
+        tvSymbol: pair.tvSymbol,
         htfMinutes: pair.htfMinutes,
         ltfMinutes: pair.ltfMinutes,
         ok: true,
         source: market.source || 'TradingView',
         bars: market.bars1m?.length || 0,
         htfBars: market.bars5m?.length || 0,
-        earliestAt: earliestSec ? new Date(earliestSec * 1000).toISOString() : null,
+        earliestAt: earliestEvalSec ? new Date(earliestEvalSec * 1000).toISOString() : null,
+        ltfEarliestAt: ltfEarliestSec ? new Date(ltfEarliestSec * 1000).toISOString() : null,
         latestAt: latestSec ? new Date(latestSec * 1000).toISOString() : null,
         htfEarliestAt: htfEarliestSec ? new Date(htfEarliestSec * 1000).toISOString() : null,
         foundClosed: closedTrades.length,
-        added: pairAdded,
+        added: pairNewlyAdded,
       });
     }
 
@@ -627,8 +666,9 @@ app.post('/api/import-tv-csv', async (req, res) => {
         twelveDataApiKey: store.config.twelveDataApiKey || '',
         bars1mCount: 10000,
         bars5mCount: 10000,
-        paginatePages: 3,
-        timeoutMs: 12000,
+        paginatePages: 4,
+        timeoutMs: 15000,
+        sequential: true,
       });
       liveMarket = loaded.data?.[pair.id] || null;
     } catch {}
@@ -640,9 +680,10 @@ app.post('/api/import-tv-csv', async (req, res) => {
       liveBars5m: liveMarket?.bars5m || [],
     });
 
+    const evalLtfBars = buildPineHybridLtfBars(bars1m, bars5m);
     const { closedTrades = [] } = evaluateSetup({
       symbol: pair.symbol,
-      bars1m,
+      bars1m: evalLtfBars,
       bars5m,
       prevState: null,
       settings: pair,
@@ -657,12 +698,14 @@ app.post('/api/import-tv-csv', async (req, res) => {
     }
     finalizeTradeHistoryOrder();
 
-    const earliestSec = bars1m[0]?.time;
+    const earliestSec = evalLtfBars[0]?.time;
+    const ltfEarliestSec = bars1m[0]?.time;
     const latestSec = bars1m.at(-1)?.time;
     const htfEarliestSec = bars5m[0]?.time;
     const covEntry = {
       pairId: pair.id,
       symbol: pair.symbol,
+      tvSymbol: pair.tvSymbol,
       htfMinutes: pair.htfMinutes,
       ltfMinutes: pair.ltfMinutes,
       ok: true,
@@ -670,6 +713,7 @@ app.post('/api/import-tv-csv', async (req, res) => {
       bars: bars1m.length,
       htfBars: bars5m.length,
       earliestAt: earliestSec ? new Date(earliestSec * 1000).toISOString() : null,
+      ltfEarliestAt: ltfEarliestSec ? new Date(ltfEarliestSec * 1000).toISOString() : null,
       latestAt: latestSec ? new Date(latestSec * 1000).toISOString() : null,
       htfEarliestAt: htfEarliestSec ? new Date(htfEarliestSec * 1000).toISOString() : null,
       foundClosed: closedTrades.length,

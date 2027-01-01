@@ -865,6 +865,7 @@
       { sym: 'XAGUSD', label: 'Silver (FX:XAGUSD)', pv: 100 },
       { sym: 'NAS100', label: 'Nasdaq 100 (FX:NAS100)', pv: 10 },
       { sym: 'BTCUSD', label: 'Bitcoin — Coinbase (COINBASE:BTCUSD)', pv: 1 },
+      { sym: 'FX:BTCUSD', label: 'Bitcoin — FXCM (FX:BTCUSD)', pv: 1 },
       { sym: 'EURUSD', label: 'EUR/USD (FX:EURUSD)', pv: 100000 },
       { sym: 'GBPUSD', label: 'GBP/USD (FX:GBPUSD)', pv: 100000 },
       { sym: 'USDJPY', label: 'USD/JPY (FX:USDJPY)', pv: 1000 },
@@ -1007,8 +1008,10 @@
         });
 
         symEl.addEventListener('input', () => {
-          const clean = symEl.value.trim().toUpperCase().replace(/^[A-Z0-9_]+:/, '');
-          const match = PAIR_PRESETS.find((p) => p.sym === clean);
+          const typed = symEl.value.trim().toUpperCase();
+          const clean = typed.replace(/^[A-Z0-9_]+:/, '');
+          const match = PAIR_PRESETS.find((p) => p.sym === typed)
+            || (!typed.includes(':') || typed.startsWith('FX:') ? PAIR_PRESETS.find((p) => p.sym === clean) : null);
           presetEl.value = match ? match.sym : 'CUSTOM';
         });
       });
@@ -1182,7 +1185,9 @@
         document.getElementById(`p${idx}_enabled`).checked = p.enabled !== false;
         const symClean = String(p.symbol || preset.symbol).toUpperCase();
         document.getElementById(`p${idx}_symbol`).value = symClean;
-        const presetMatch = PAIR_PRESETS.find((pr) => pr.sym === symClean.replace(/^[A-Z0-9_]+:/, ''));
+        const strippedSym = symClean.replace(/^[A-Z0-9_]+:/, '');
+        const presetMatch = PAIR_PRESETS.find((pr) => pr.sym === symClean)
+          || (!symClean.includes(':') || symClean.startsWith('FX:') ? PAIR_PRESETS.find((pr) => pr.sym === strippedSym) : null);
         document.getElementById(`p${idx}_preset`).value = presetMatch ? presetMatch.sym : 'CUSTOM';
         document.getElementById(`p${idx}_htfMinutes`).value = p.htfMinutes ?? preset.htfMinutes;
         document.getElementById(`p${idx}_ltfMinutes`).value = p.ltfMinutes ?? preset.ltfMinutes;
@@ -1425,8 +1430,8 @@
     // =========================================================================
     // TRADE CALENDAR HISTORY (BE / TP / SL)
     // =========================================================================
-    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v2';
-    const LS_COVERAGE_KEY = 'sweeppulse_backfill_cov_v1';
+    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v3';
+    const LS_COVERAGE_KEY = 'sweeppulse_backfill_cov_v2';
     let tradeHistoryCache = [];
     let backfillCoverageCache = [];
     {
@@ -1461,11 +1466,13 @@
       }
       const covParts = coverage.map((c) => {
         if (!c.ok) return `${c.symbol}: ${c.error}`;
-        const fromStr = c.earliestAt
-          ? new Date(c.earliestAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: '2-digit' })
-          : '--';
+        const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric', year: '2-digit' }) : '--');
+        const fromStr = fmt(c.earliestAt);
         const tfLabel = c.htfMinutes && c.ltfMinutes ? ` ${c.htfMinutes}m/${c.ltfMinutes}m` : '';
-        return `${c.symbol}${tfLabel} (from ${fromStr} • ${c.bars || 0} bars → ${c.foundClosed ?? 0} trades)`;
+        const ltfNote = c.ltfEarliestAt && c.earliestAt && c.ltfEarliestAt !== c.earliestAt
+          ? ` • ${c.ltfMinutes}m from ${fmt(c.ltfEarliestAt)}`
+          : '';
+        return `${c.symbol}${tfLabel} (from ${fromStr}${ltfNote} → ${c.foundClosed ?? 0} trades)`;
       });
       statusEl.innerHTML = `<strong class="text-emerald-300">Feed History Coverage:</strong> ${covParts.join(' • ')}`;
       statusEl.classList.remove('hidden');
@@ -1489,7 +1496,7 @@
 
     function syncTradeHistory(serverTrades = []) {
       const serverList = Array.isArray(serverTrades) ? serverTrades : [];
-      const sourceList = serverList.length > 0 ? [...serverList, ...tradeHistoryCache] : tradeHistoryCache;
+      const sourceList = serverList.length > 0 ? serverList : tradeHistoryCache;
       const byKey = new Map();
       for (const t of sourceList) {
         if (!t || !['TP', 'BE', 'SL'].includes(t.outcome)) continue;
@@ -1783,12 +1790,12 @@
             const rCls = pNetR > 0 ? 'text-emerald-300' : (pNetR < 0 ? 'text-rose-300' : 'text-slate-300');
             let covHtml = '<span class="text-slate-500">Click Sync Past Trades for feed dates</span>';
             if (cov?.ok) {
-              const fromStr = cov.earliestAt
-                ? new Date(cov.earliestAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: '2-digit' })
-                : '--';
-              const isPublic1mCap = p.ltfMinutes === 1 && cov.bars >= 5000 && cov.bars <= 5500 && !String(cov.source || '').includes('CSV');
-              covHtml = isPublic1mCap
-                ? `<span class="text-amber-300/90">Since ${fromStr} • ${cov.bars} 1m bars (4d TV cap)</span>`
+              const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric', year: '2-digit' }) : '--');
+              const fromStr = fmt(cov.earliestAt);
+              const ltfStr = cov.ltfEarliestAt ? fmt(cov.ltfEarliestAt) : null;
+              const isHybrid = ltfStr && cov.ltfEarliestAt !== cov.earliestAt;
+              covHtml = isHybrid
+                ? `<span class="text-emerald-300/90">Since ${fromStr} • ${p.ltfMinutes}m from ${ltfStr}</span>`
                 : `<span class="text-slate-400">Since ${fromStr} • ${cov.bars || 0} bars</span>`;
             } else if (cov && !cov.ok) {
               covHtml = `<span class="text-rose-300">${cov.error || 'Feed unavailable'}</span>`;
@@ -2110,11 +2117,11 @@
       }
       syncTradeHistory(data.tradeHistory || []);
       renderCalendar();
-      if (canEdit && !localStorage.getItem('sweeppulse_autobackfill_v3')) {
-        localStorage.setItem('sweeppulse_autobackfill_v3', '1');
+      if (canEdit && !localStorage.getItem('sweeppulse_autobackfill_v4')) {
+        localStorage.setItem('sweeppulse_autobackfill_v4', '1');
         backfillPastTrades({ silent: true });
-      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v3s')) {
-        sessionStorage.setItem('sweeppulse_autobackfill_v3s', '1');
+      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v4s')) {
+        sessionStorage.setItem('sweeppulse_autobackfill_v4s', '1');
         backfillPastTrades({ silent: true });
       }
 

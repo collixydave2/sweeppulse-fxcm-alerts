@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { evaluateSetup } from '../lib/scanner.js';
+import { evaluateSetup, buildPineHybridLtfBars } from '../lib/scanner.js';
 import { calculateLotSize } from '../lib/lotCalculator.js';
 import { resolveInstrument } from '../lib/marketData.js';
 import { buildAlertContent } from '../lib/notifier.js';
@@ -642,6 +642,25 @@ import { buildPairBarsFromCsv, parseOhlcvCsv, aggregateOhlcvBars } from '../lib/
     /needs 1m/i,
     'Should reject coarse CSV when pair requires finer 1m intrabars'
   );
+}
+
+// Test 15: Explicit FX:BTCUSD resolution preservation and Pine hybrid LTF+HTF fallback parity
+{
+  const fxBtc = resolveInstrument('FX:BTCUSD', { ltfMinutes: 30 });
+  assert.equal(fxBtc.tvSymbol, 'FX:BTCUSD', 'Explicit FX:BTCUSD should remain FXCM instead of overriding to Coinbase');
+  assert.equal(fxBtc.key, 'FX:BTCUSD');
+
+  const cbBtc = resolveInstrument('BTCUSD', { ltfMinutes: 30 });
+  assert.equal(cbBtc.tvSymbol, 'COINBASE:BTCUSD', 'Default BTCUSD preset remains COINBASE:BTCUSD');
+
+  const older5m = makeBars(t0 - 1500, 300, [
+    [100, 102, 99, 101],
+    [101, 103, 100, 102],
+    [102, 104, 101, 103],
+  ]);
+  const hybrid = buildPineHybridLtfBars(bars1m, [...older5m, ...bars5m]);
+  assert.equal(hybrid[0].time, older5m[0].time, 'Should prepend older HTF bars before LTF start time');
+  assert.equal(hybrid.length, older5m.length + bars1m.length, 'Should not duplicate overlapping timestamps');
 }
 
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');
