@@ -518,6 +518,10 @@
 
       <!-- Calendar Grid -->
       <div class="glass rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <span>Click any date below to inspect every trade taken on that day</span>
+          <span class="mono text-[11px] text-slate-500">TP = Win • BE = 0R • SL = -1R</span>
+        </div>
         <div class="grid grid-cols-7 gap-1.5 sm:gap-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
         </div>
@@ -535,19 +539,24 @@
         </div>
       </div>
     </section>
+  </div>
 
-    <!-- Day Trades Modal -->
-    <div id="calDayModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-      <div class="glass rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col border border-slate-700 shadow-2xl">
-        <div class="flex items-start justify-between gap-3 p-5 border-b border-slate-800">
-          <div>
-            <h3 id="calModalTitle" class="text-base font-bold text-white">Trades Taken</h3>
-            <p id="calModalMeta" class="text-xs text-slate-400 mono mt-0.5"></p>
-          </div>
-          <button type="button" id="calModalClose" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700">✕ Close</button>
+  <!-- Day Trades Pop-Up Modal -->
+  <div id="calDayModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-sm">
+    <div id="calModalBackdrop" class="absolute inset-0"></div>
+    <div class="relative w-full max-w-2xl max-h-[86vh] glass rounded-2xl border border-slate-700 shadow-2xl flex flex-col overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-800 flex items-start justify-between gap-3 bg-slate-900/90">
+        <div>
+          <h3 id="calModalTitle" class="text-base sm:text-lg font-bold text-white">Trades Taken</h3>
+          <p id="calModalMeta" class="text-xs text-slate-300 mono mt-1"></p>
         </div>
-        <div id="calModalList" class="p-5 space-y-2.5 overflow-y-auto text-sm text-slate-400"></div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="calModalPrevDay" title="Previous Day" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700">←</button>
+          <button type="button" id="calModalNextDay" title="Next Day" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700">→</button>
+          <button type="button" id="calModalCloseBtn" title="Close" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/25 hover:text-rose-200 text-slate-300 text-xs font-bold border border-slate-700">✕</button>
+        </div>
       </div>
+      <div id="calModalList" class="p-4 sm:p-5 overflow-y-auto space-y-2.5 text-sm text-slate-300"></div>
     </div>
   </div>
 
@@ -1434,103 +1443,147 @@
       return '$0.00';
     }
 
-    function renderCalendarDayDetails(dateKey, dayTrades) {
-      const titleEl = document.getElementById('calDayTitle');
-      const metaEl = document.getElementById('calDayMeta');
-      const listEl = document.getElementById('calDayList');
+    let lastCalByDayMap = new Map();
 
-      const modalTitleEl = document.getElementById('calModalTitle');
-      const modalMetaEl = document.getElementById('calModalMeta');
-      const modalListEl = document.getElementById('calModalList');
+    function buildCalDaySummaryText(dayTrades) {
+      if (!dayTrades.length) return '0 trades';
+      const tpCount = dayTrades.filter((t) => t.outcome === 'TP').length;
+      const beCount = dayTrades.filter((t) => t.outcome === 'BE').length;
+      const slCount = dayTrades.filter((t) => t.outcome === 'SL').length;
+      const netR = dayTrades.reduce((acc, t) => acc + Number(t.rMultiple || 0), 0);
+      const netUsd = dayTrades.reduce((acc, t) => acc + Number(t.pnlUsd || 0), 0);
+      return `${dayTrades.length} trade${dayTrades.length === 1 ? '' : 's'} • ${tpCount} TP / ${beCount} BE / ${slCount} SL • ${formatSignedR(netR)} (${formatSignedUsd(netUsd)})`;
+    }
 
-      if (!dateKey) {
-        titleEl.textContent = 'Select a day to view trades';
-        metaEl.textContent = '';
-        listEl.innerHTML = '<div class="text-slate-400">No day selected.</div>';
-        if (modalTitleEl) modalTitleEl.textContent = titleEl.textContent;
-        if (modalMetaEl) modalMetaEl.textContent = '';
-        if (modalListEl) modalListEl.innerHTML = listEl.innerHTML;
-        return;
-      }
-
+    function formatDisplayDateKey(dateKey) {
       const [yy, mm, dd] = dateKey.split('-').map(Number);
-      const displayDate = new Date(yy, mm - 1, dd).toLocaleDateString(undefined, {
+      return new Date(yy, mm - 1, dd).toLocaleDateString(undefined, {
         weekday: 'short',
         year: 'numeric',
         month: 'short',
         day: 'numeric',
       });
-      titleEl.textContent = `Trades Taken on ${displayDate}`;
-      if (modalTitleEl) modalTitleEl.textContent = titleEl.textContent;
+    }
 
+    function buildCalDayTradeCardsHtml(dayTrades) {
       if (!dayTrades.length) {
-        metaEl.textContent = '0 trades';
-        listEl.innerHTML = '<div class="text-slate-400">No closed BE, TP, or SL trades taken on this day.</div>';
-        if (modalMetaEl) modalMetaEl.textContent = metaEl.textContent;
-        if (modalListEl) modalListEl.innerHTML = listEl.innerHTML;
-        return;
+        return '<div class="text-slate-400 py-3">No closed BE, TP, or SL trades taken on this day.</div>';
       }
-
-      const tpCount = dayTrades.filter((t) => t.outcome === 'TP').length;
-      const beCount = dayTrades.filter((t) => t.outcome === 'BE').length;
-      const slCount = dayTrades.filter((t) => t.outcome === 'SL').length;
-      const netR = dayTrades.reduce((acc, t) => acc + Number(t.rMultiple || 0), 0);
-      metaEl.textContent = `${dayTrades.length} trade${dayTrades.length === 1 ? '' : 's'} • ${tpCount} TP / ${beCount} BE / ${slCount} SL • ${formatSignedR(netR)}`;
-      if (modalMetaEl) modalMetaEl.textContent = metaEl.textContent;
-
       const sorted = [...dayTrades].sort(
         (a, b) => new Date(a.filledAt || a.closedAt).getTime() - new Date(b.filledAt || b.closedAt).getTime()
       );
+      const pairs = currentConfig?.pairConfigs || [];
 
-      listEl.innerHTML = sorted.map((t) => {
+      return sorted.map((t, idx) => {
         const dec = Number(t.decimals ?? (String(t.symbol).includes('XAG') ? 3 : 2));
         const takenTime = new Date(t.filledAt || t.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         const closedTime = new Date(t.closedAt || t.filledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         const dirCls = t.direction === 'LONG' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300';
         const outBadge = t.outcome === 'TP'
-          ? `bg-emerald-500/20 text-emerald-300 border-emerald-500/40`
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
           : (t.outcome === 'BE'
-            ? `bg-sky-500/20 text-sky-300 border-sky-500/40`
-            : `bg-rose-500/20 text-rose-300 border-rose-500/40`);
+            ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+            : 'bg-rose-500/20 text-rose-300 border-rose-500/40');
         const outText = t.outcome === 'TP'
           ? `✅ TP (${formatSignedR(t.rMultiple)})`
           : (t.outcome === 'BE' ? '🛡️ BE (0R)' : '🛑 SL (-1R)');
         const pnlCls = t.pnlUsd > 0 ? 'text-emerald-300' : (t.pnlUsd < 0 ? 'text-rose-300' : 'text-sky-300');
+
+        const entry = Number(t.entry50);
+        const sl = Number(t.stopLoss);
+        const slDist = Math.abs(entry - sl);
+        const rr = Number(t.targetRR || 10);
+        const tpPrice = slDist > 0 ? (t.direction === 'LONG' ? entry + slDist * rr : entry - slDist * rr) : null;
+
+        const pairCfg = pairs.find((p) => p.id === t.pairId || p.symbol === t.symbol);
+        const pv = Number(pairCfg?.pointValue || (String(t.symbol).includes('NAS') ? 10 : 100));
+        const riskUsd = Number(t.riskUsd || pairCfg?.riskUsd || 100);
+        const lots = (riskUsd > 0 && slDist > 0 && pv > 0)
+          ? (Math.floor((riskUsd / (slDist * pv)) / 0.01 + 1e-9) * 0.01).toFixed(2)
+          : null;
+        const tvSym = t.tvSymbol || formatTvSymbolDisplay(t.symbol);
+        const tvUrl = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSym)}&interval=${t.ltfMinutes ?? 1}`;
+
         return `
-          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div class="space-y-1">
+          <div class="bg-slate-900/85 border border-slate-800 rounded-xl p-3.5 space-y-2">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="mono text-xs px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 font-semibold">Taken ${takenTime}</span>
+                <span class="mono text-xs px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 font-semibold">#${idx + 1} • Taken ${takenTime}</span>
                 <span class="text-xs px-2 py-0.5 rounded font-semibold ${dirCls}">${t.symbol} ${t.direction} • ${t.htfMinutes ?? 5}m/${t.ltfMinutes ?? 1}m</span>
                 <span class="text-xs px-2 py-0.5 rounded border font-bold ${outBadge}">${outText}</span>
               </div>
-              <div class="text-xs text-slate-400 mono">
-                Entry: ${Number(t.entry50).toFixed(dec)} • SL: ${Number(t.stopLoss).toFixed(dec)} • Exit: ${Number(t.exitPrice).toFixed(dec)} • Closed: ${closedTime}
+              <div class="flex items-center gap-2 sm:text-right mono">
+                <span class="text-sm font-bold ${pnlCls}">${formatSignedUsd(t.pnlUsd)}</span>
+                <span class="text-[11px] text-slate-500">Risk $${riskUsd.toFixed(0)}</span>
               </div>
             </div>
-            <div class="text-right mono">
-              <div class="text-sm font-bold ${pnlCls}">${formatSignedUsd(t.pnlUsd)}</div>
-              <div class="text-[11px] text-slate-500">Risk $${Number(t.riskUsd || 0).toFixed(0)}</div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80 text-xs text-slate-300 mono">
+              <div>
+                Entry: <span class="text-white font-semibold">${entry.toFixed(dec)}</span>
+                • SL: <span class="text-rose-300">${sl.toFixed(dec)}</span>
+                ${tpPrice != null ? ` • TP (1:${rr}): <span class="text-emerald-300">${tpPrice.toFixed(dec)}</span>` : ''}
+                • Exit: <span class="text-amber-300">${Number(t.exitPrice).toFixed(dec)}</span>
+                ${lots ? ` • Lots: <span class="text-sky-300">${lots}</span>` : ''}
+                • Closed: <span class="text-slate-400">${closedTime}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <a href="${tvUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-[11px] font-sans font-semibold">Chart ↗</a>
+              </div>
             </div>
           </div>
         `;
       }).join('');
-      if (modalListEl) modalListEl.innerHTML = listEl.innerHTML;
     }
 
-    function openCalDayModal() {
-      document.getElementById('calDayModal')?.classList.remove('hidden');
+    function openCalDayModal(dateKey) {
+      if (!dateKey) return;
+      const modalEl = document.getElementById('calDayModal');
+      const dayTrades = lastCalByDayMap.get(dateKey) || [];
+      document.getElementById('calModalTitle').textContent = `Trades Taken on ${formatDisplayDateKey(dateKey)}`;
+      document.getElementById('calModalMeta').textContent = buildCalDaySummaryText(dayTrades);
+      document.getElementById('calModalList').innerHTML = buildCalDayTradeCardsHtml(dayTrades);
+      modalEl?.classList.remove('hidden');
     }
+
     function closeCalDayModal() {
       document.getElementById('calDayModal')?.classList.add('hidden');
     }
-    document.getElementById('calModalClose')?.addEventListener('click', closeCalDayModal);
-    document.getElementById('calDayModal')?.addEventListener('click', (e) => {
-      if (e.target.id === 'calDayModal') closeCalDayModal();
-    });
+
+    function stepCalDayModal(deltaDays) {
+      const base = calSelectedDate || toLocalDateKey(new Date());
+      const [yy, mm, dd] = base.split('-').map(Number);
+      const next = new Date(yy, mm - 1, dd + deltaDays);
+      calYear = next.getFullYear();
+      calMonth = next.getMonth();
+      calSelectedDate = toLocalDateKey(next);
+      renderCalendar();
+      openCalDayModal(calSelectedDate);
+    }
+
+    document.getElementById('calModalCloseBtn')?.addEventListener('click', closeCalDayModal);
+    document.getElementById('calModalBackdrop')?.addEventListener('click', closeCalDayModal);
+    document.getElementById('calModalPrevDay')?.addEventListener('click', () => stepCalDayModal(-1));
+    document.getElementById('calModalNextDay')?.addEventListener('click', () => stepCalDayModal(1));
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeCalDayModal();
     });
+
+    function renderCalendarDayDetails(dateKey, dayTrades) {
+      const titleEl = document.getElementById('calDayTitle');
+      const metaEl = document.getElementById('calDayMeta');
+      const listEl = document.getElementById('calDayList');
+
+      if (!dateKey) {
+        titleEl.textContent = 'Select a day to view trades';
+        metaEl.textContent = '';
+        listEl.innerHTML = '<div class="text-slate-400">No day selected.</div>';
+        return;
+      }
+
+      titleEl.textContent = `Trades Taken on ${formatDisplayDateKey(dateKey)}`;
+      metaEl.textContent = buildCalDaySummaryText(dayTrades);
+      listEl.innerHTML = buildCalDayTradeCardsHtml(dayTrades);
+    }
 
     function renderCalendar() {
       const gridEl = document.getElementById('calGrid');
@@ -1555,6 +1608,7 @@
         byDay.get(key).push(t);
         if (key.startsWith(monthPrefix)) monthTrades.push(t);
       }
+      lastCalByDayMap = byDay;
 
       const tpTotal = monthTrades.filter((t) => t.outcome === 'TP').length;
       const beTotal = monthTrades.filter((t) => t.outcome === 'BE').length;
@@ -1606,7 +1660,7 @@
         const rCls = dayNetR > 0 ? 'text-emerald-300' : (dayNetR < 0 ? 'text-rose-300' : 'text-sky-300');
 
         cells.push(`
-          <button type="button" data-cal-day="${key}" class="cal-day-btn text-left min-h-[82px] sm:min-h-[96px] rounded-xl p-2 border transition flex flex-col justify-between ${bgCls} ${ringCls}">
+          <button type="button" data-cal-day="${key}" class="cal-day-btn cursor-pointer text-left min-h-[82px] sm:min-h-[96px] rounded-xl p-2 border transition flex flex-col justify-between ${bgCls} ${ringCls}">
             <div class="flex items-center justify-between gap-1">
               <span class="text-xs mono ${dayNumCls}">${day}</span>
               ${trades.length ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-950/80 text-slate-200 mono">${trades.length}</span>` : ''}
@@ -1628,7 +1682,7 @@
         btn.addEventListener('click', () => {
           calSelectedDate = btn.dataset.calDay;
           renderCalendar();
-          openCalDayModal();
+          openCalDayModal(calSelectedDate);
         });
       });
 
