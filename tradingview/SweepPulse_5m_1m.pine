@@ -248,6 +248,10 @@ bool  bullExpiredFired = false
 bool  bearExpiredFired = false
 bool  bullBeFired      = false
 bool  bearBeFired      = false
+bool  bullSlFired      = false
+bool  bearSlFired      = false
+bool  bullTpFired      = false
+bool  bearTpFired      = false
 float latestBullEntry  = na
 float latestBullSL     = na
 float latestBullTp     = na
@@ -272,6 +276,10 @@ float lastBeSL         = na
 float lastBeTp         = na
 float lastBeMss        = na
 float lastBeSwept      = na
+float lastCloseEntry   = na
+float lastCloseSL      = na
+float lastCloseTp      = na
+bool  lastCloseIsBe    = false
 string lastExpReason   = ""
 
 f_fmtTf(string tf) =>
@@ -297,6 +305,16 @@ f_buildAlertMsg(string header, bool isExpiredMsg, string statusTxt, float entP, 
 f_buildBeAlertMsg(string sideTxt) =>
     string div = "━━━━━━━━━━━━━━━━━━"
     "🛡️ MOVE SL TO BREAKEVEN | " + syminfo.ticker + "\n" + f_assetTag() + " " + sideTxt + " Hit +" + str.tostring(beTriggerR, "#.#") + "R — Protect Position (" + str.upper(htfLabel) + "/" + str.upper(ltfLabel) + ")\n\n" + div
+
+f_buildOutcomeAlertMsg(bool isTp, bool isBeExit, string sideTxt, float entP, float slP, float tpP) =>
+    [dA, lotsA] = f_calcLots(entP, slP)
+    float actualRisk = lotsA * dA * usdPerPoint
+    float actualProfit = actualRisk * targetRR
+    string div = "━━━━━━━━━━━━━━━━━━"
+    string tfStr = str.upper(htfLabel) + "/" + str.upper(ltfLabel)
+    string hdr = isTp ? ("🏆 TAKE PROFIT HIT | " + syminfo.ticker + "\n" + f_assetTag() + " " + sideTxt + " Hit +" + str.tostring(targetRR, "#.#") + "R Target (" + tfStr + ")") : (isBeExit ? ("🛡️ BREAKEVEN STOP HIT | " + syminfo.ticker + "\n" + f_assetTag() + " " + sideTxt + " Closed at 0R Entry (" + tfStr + ")") : ("🛑 STOP LOSS HIT | " + syminfo.ticker + "\n" + f_assetTag() + " " + sideTxt + " Closed at -1R (" + tfStr + ")"))
+    string outBlk = isTp ? ("TRADE OUTCOME\n• Entry: " + str.tostring(entP, format.mintick) + "\n• TP Hit: " + str.tostring(tpP, format.mintick) + "\n• Result: +" + str.tostring(targetRR, "#.#") + "R (+$" + str.tostring(actualProfit, "#.##") + ")") : (isBeExit ? ("TRADE OUTCOME\n• Exit Price: " + str.tostring(entP, format.mintick) + " (Entry / 0R)\n• Original SL: " + str.tostring(slP, format.mintick) + "\n• Result: 0R (Break-Even)") : ("TRADE OUTCOME\n• Entry: " + str.tostring(entP, format.mintick) + "\n• SL Hit: " + str.tostring(slP, format.mintick) + "\n• Result: -1R (-$" + str.tostring(actualRisk, "#.##") + ")"))
+    hdr + "\n\n" + div + "\n\n" + outBlk + "\n\n" + div
 
 if barstate.isconfirmed
     int tfStepMs = math.max(ltfSec * 1000, chartSec * 1000)
@@ -401,6 +419,14 @@ if barstate.isconfirmed
                     bool  hitSL    = tr.isLong ? (l1 <= effSL) : (h1 >= effSL)
                     bool  hitTP    = tr.isLong ? (h1 >= tr.tpPrice) : (l1 <= tr.tpPrice)
                     if hitSL
+                        if tr.isLong
+                            bullSlFired := true
+                        else
+                            bearSlFired := true
+                        lastCloseEntry := tr.entryPrice
+                        lastCloseSL    := tr.slPrice
+                        lastCloseTp    := tr.tpPrice
+                        lastCloseIsBe  := tr.beMoved
                         if tr.beMoved
                             totalBE += 1
                             if showOutcomes
@@ -412,6 +438,14 @@ if barstate.isconfirmed
                                 label.new(x=drawTime, y=tr.slPrice, text="-1R", tooltip="SL Hit (-1R) @ " + str.tostring(tr.slPrice, format.mintick), xloc=xloc.bar_time, style=tr.isLong ? label.style_label_up : label.style_label_down, color=bearColor, textcolor=color.white, size=size.tiny)
                         array.remove(activeTrades, idx)
                     else if hitTP
+                        if tr.isLong
+                            bullTpFired := true
+                        else
+                            bearTpFired := true
+                        lastCloseEntry := tr.entryPrice
+                        lastCloseSL    := tr.slPrice
+                        lastCloseTp    := tr.tpPrice
+                        lastCloseIsBe  := false
                         totalWins += 1
                         netR += targetRR
                         if showOutcomes
@@ -610,7 +644,19 @@ if bullBeFired
 if bearBeFired
     alert(f_buildBeAlertMsg("SELL"), alert.freq_once_per_bar_close)
 
-alertcondition(bullChochFired or bearChochFired or bullTap50Fired or bearTap50Fired or bullExpiredFired or bearExpiredFired or bullBeFired or bearBeFired, title="Any SweepPulse Signal", message="SweepPulse setup triggered/BE/expired on {{ticker}} @ {{close}}")
+if bullSlFired
+    alert(f_buildOutcomeAlertMsg(false, lastCloseIsBe, "BUY", lastCloseEntry, lastCloseSL, lastCloseTp), alert.freq_once_per_bar_close)
+
+if bearSlFired
+    alert(f_buildOutcomeAlertMsg(false, lastCloseIsBe, "SELL", lastCloseEntry, lastCloseSL, lastCloseTp), alert.freq_once_per_bar_close)
+
+if bullTpFired
+    alert(f_buildOutcomeAlertMsg(true, false, "BUY", lastCloseEntry, lastCloseSL, lastCloseTp), alert.freq_once_per_bar_close)
+
+if bearTpFired
+    alert(f_buildOutcomeAlertMsg(true, false, "SELL", lastCloseEntry, lastCloseSL, lastCloseTp), alert.freq_once_per_bar_close)
+
+alertcondition(bullChochFired or bearChochFired or bullTap50Fired or bearTap50Fired or bullExpiredFired or bearExpiredFired or bullBeFired or bearBeFired or bullSlFired or bearSlFired or bullTpFired or bearTpFired, title="Any SweepPulse Signal", message="SweepPulse signal fired on {{ticker}} @ {{close}}")
 
 // ============================================================================
 // STATUS & HISTORIC PERFORMANCE TABLE

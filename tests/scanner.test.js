@@ -163,6 +163,40 @@ const beClosedRes = evaluateSetup({
   nowSec: t0 + 3240,
 });
 assert.equal(beClosedRes.nextState.inTrade, false, 'Trade 1 should close at Break-Even once price returns to entry');
+assert.equal(beClosedRes.events.length, 1, 'Should emit SL_HIT (BE stop) event');
+assert.equal(beClosedRes.events[0].eventType, 'SL_HIT');
+assert.equal(beClosedRes.events[0].isBeStop, true);
+
+// Step 3d: Verify -1R SL_HIT and +10R TP_HIT emissions from open trade
+const directSlRes = evaluateSetup({
+  symbol: 'XAUUSD',
+  bars1m: [
+    ...bars1mWithSecondSweep,
+    { time: t0 + 3120, open: 102.0, high: 102.5, low: 97.9, close: 98.0, volume: 50 },
+  ],
+  bars5m: bars5mWithSecondSweep,
+  prevState: lockedRes.nextState,
+  settings: { htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, beTriggerR: 1.5 },
+  nowSec: t0 + 3180,
+});
+assert.equal(directSlRes.nextState.inTrade, false);
+assert.equal(directSlRes.events[0].eventType, 'SL_HIT');
+assert.equal(directSlRes.events[0].isBeStop, false);
+
+const directTpRes = evaluateSetup({
+  symbol: 'XAUUSD',
+  bars1m: [
+    ...bars1mWithSecondSweep,
+    { time: t0 + 3120, open: 104.2, high: 132.0, low: 104.0, close: 131.5, volume: 50 },
+  ],
+  bars5m: bars5mWithSecondSweep,
+  prevState: lockedRes.nextState,
+  settings: { htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, beTriggerR: 1.5 },
+  nowSec: t0 + 3180,
+});
+assert.equal(directTpRes.nextState.inTrade, false);
+assert.equal(directTpRes.events[0].eventType, 'TP_HIT');
+assert.equal(directTpRes.events[0].exitPrice, 131);
 
 // Step 4: Lot size calculator tests
 const goldCalc = calculateLotSize({ riskUsd: 100, slDistance: 3.5, usdPerPointPerLot: 100 });
@@ -453,6 +487,56 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
   assert.ok(!expTest.textBody.includes('MARKET STRUCTURE'));
   assert.ok(!expTest.textBody.includes('RISK MANAGEMENT'));
   assert.ok(expTest.telegramHtmlBody.includes('<a href="https://www.tradingview.com/chart/?symbol=FX%3AXAUUSD&amp;interval=1">OPEN LIVE CHART</a>'));
+}
+
+// Test 10: SL_HIT and TP_HIT organized alert formatting
+{
+  const slTest = buildAlertContent(
+    {
+      symbol: 'XAUUSD',
+      tvSymbol: 'FX:XAUUSD',
+      direction: 'LONG',
+      eventType: 'SL_HIT',
+      isBeStop: false,
+      htfMinutes: 5,
+      ltfMinutes: 1,
+      targetRR: 10,
+      entry50: 3558.50,
+      sweepExtreme: 3555.00,
+      tradeTp: 3593.50,
+      currentPrice: 3554.65,
+      isTest: true,
+    },
+    { riskUsd: 10, pointValue: 100, targetRR: 10 }
+  );
+  assert.equal(slTest.headline, '🧪 TEST — 🛑 STOP LOSS HIT | XAUUSD');
+  assert.ok(slTest.textBody.includes('TRADE OUTCOME'));
+  assert.ok(slTest.textBody.includes('• SL Hit: 3555.00'));
+  assert.ok(slTest.textBody.includes('• Result: -1R (-$7)'));
+  assert.ok(!slTest.textBody.includes('MARKET STRUCTURE'));
+
+  const tpTest = buildAlertContent(
+    {
+      symbol: 'XAUUSD',
+      tvSymbol: 'FX:XAUUSD',
+      direction: 'LONG',
+      eventType: 'TP_HIT',
+      htfMinutes: 5,
+      ltfMinutes: 1,
+      targetRR: 10,
+      entry50: 3558.50,
+      sweepExtreme: 3555.00,
+      tradeTp: 3593.50,
+      currentPrice: 3593.50,
+      isTest: true,
+    },
+    { riskUsd: 10, pointValue: 100, targetRR: 10 }
+  );
+  assert.equal(tpTest.headline, '🧪 TEST — 🏆 TAKE PROFIT HIT | XAUUSD');
+  assert.ok(tpTest.textBody.includes('TRADE OUTCOME'));
+  assert.ok(tpTest.textBody.includes('• TP Hit: 3593.50'));
+  assert.ok(tpTest.textBody.includes('• Result: +10R (+$70)'));
+  assert.ok(!tpTest.textBody.includes('MARKET STRUCTURE'));
 }
 
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');

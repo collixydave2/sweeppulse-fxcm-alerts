@@ -370,13 +370,16 @@ async function runScanCycle() {
         direction: enrichedEv.direction,
         eventType: enrichedEv.eventType,
         expireReason: enrichedEv.expireReason || null,
+        isBeStop: Boolean(enrichedEv.isBeStop),
+        exitPrice: enrichedEv.exitPrice ?? null,
+        tradeTp: enrichedEv.tradeTp ?? null,
         entry50: enrichedEv.entry50,
         mssLine: enrichedEv.mssLine,
         sweepExtreme: enrichedEv.sweepExtreme,
         sweptLevel: enrichedEv.sweptLevel,
         currentPrice: enrichedEv.currentPrice,
         slDistance: lotMeta.slDistance,
-        suggestedLots: enrichedEv.eventType === 'SETUP_EXPIRED' ? null : lotMeta.suggestedLots,
+        suggestedLots: (enrichedEv.eventType === 'SETUP_EXPIRED' || enrichedEv.eventType === 'SL_HIT' || enrichedEv.eventType === 'TP_HIT') ? null : lotMeta.suggestedLots,
         delivery,
         createdAt: nowIso,
       };
@@ -566,6 +569,8 @@ app.post('/api/test-alert', async (req, res) => {
     const rawTestType = String(req.body?.testType || 'ENTRY').trim().toUpperCase();
     const isBeTest = rawTestType === 'BE' || rawTestType === 'BREAKEVEN' || rawTestType === 'BREAKEVEN_TRIGGERED';
     const isExpTest = rawTestType === 'EXPIRED' || rawTestType === 'SETUP_EXPIRED';
+    const isSlTest = rawTestType === 'SL' || rawTestType === 'SL_HIT';
+    const isTpTest = rawTestType === 'TP' || rawTestType === 'TP_HIT';
     const beTriggerR = Number(matchedPair?.beTriggerR ?? store.config.beTriggerR ?? 1.5);
 
     const sample = inst.key.includes('XAU')
@@ -577,11 +582,18 @@ app.post('/api/test-alert', async (req, res) => {
           : { entry50: 1.0850, mssLine: 1.0860, sweepExtreme: 1.0840, sweptLevel: 1.0843, currentPrice: 1.0862 };
 
     const slDistSample = Math.abs(sample.entry50 - sample.sweepExtreme);
+    const tpSample = Number((sample.entry50 + slDistSample * riskConfig.targetRR).toFixed(inst.decimals));
     if (isBeTest) {
       sample.currentPrice = Number((sample.entry50 + slDistSample * beTriggerR).toFixed(inst.decimals));
-    } else if (isExpTest) {
+    } else if (isSlTest || isExpTest) {
       sample.currentPrice = Number((sample.sweepExtreme - slDistSample * 0.1).toFixed(inst.decimals));
+    } else if (isTpTest) {
+      sample.currentPrice = tpSample;
     }
+
+    const eventType = isBeTest
+      ? 'BREAKEVEN_TRIGGERED'
+      : (isSlTest ? 'SL_HIT' : (isTpTest ? 'TP_HIT' : (isExpTest ? 'SETUP_EXPIRED' : 'TEST')));
 
     const testEvent = {
       pairId: matchedPair?.id || 'pair1',
@@ -593,7 +605,10 @@ app.post('/api/test-alert', async (req, res) => {
       targetRR: riskConfig.targetRR,
       beTriggerR,
       direction: 'LONG',
-      eventType: isBeTest ? 'BREAKEVEN_TRIGGERED' : (isExpTest ? 'SETUP_EXPIRED' : 'TEST'),
+      eventType,
+      isBeStop: false,
+      exitPrice: isSlTest ? sample.sweepExtreme : (isTpTest ? tpSample : null),
+      tradeTp: tpSample,
       expireReason: isExpTest ? 'INVALIDATED_BEFORE_FILL' : undefined,
       isTest: true,
       ...sample,
@@ -605,7 +620,7 @@ app.post('/api/test-alert', async (req, res) => {
       id: crypto.randomUUID(),
       ...testEvent,
       slDistance: lotMeta.slDistance,
-      suggestedLots: isExpTest ? null : lotMeta.suggestedLots,
+      suggestedLots: (isExpTest || isSlTest || isTpTest) ? null : lotMeta.suggestedLots,
       delivery,
       createdAt: new Date().toISOString(),
     };

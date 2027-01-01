@@ -362,6 +362,8 @@
             <select id="testTypeSelect" class="rounded-lg px-2.5 py-2 text-xs">
               <option value="ENTRY">Entry Alert (50%)</option>
               <option value="BE">Breakeven Alert (BE)</option>
+              <option value="SL">SL Hit Alert (-1R)</option>
+              <option value="TP">TP Hit Alert (Target R)</option>
               <option value="EXPIRED">Setup Expired Alert</option>
             </select>
             <button type="button" id="testAlertBtn" class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-sm font-semibold transition">
@@ -1177,26 +1179,42 @@
         const dec = Number(a.decimals ?? (String(a.symbol).includes('XAG') ? 3 : 2));
         const isExpired = a.eventType === 'SETUP_EXPIRED';
         const isBe = a.eventType === 'BREAKEVEN_TRIGGERED';
-        const badgeColor = isExpired
+        const isSl = a.eventType === 'SL_HIT';
+        const isTp = a.eventType === 'TP_HIT';
+        const badgeColor = (isExpired || (isSl && a.isBeStop))
           ? 'bg-slate-700 text-slate-300'
-          : (isBe
-            ? 'bg-sky-500/20 text-sky-300'
-            : (a.direction === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'));
+          : (isSl
+            ? 'bg-rose-500/20 text-rose-300'
+            : (isTp
+              ? 'bg-emerald-500/20 text-emerald-300'
+              : (isBe
+                ? 'bg-sky-500/20 text-sky-300'
+                : (a.direction === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'))));
         const tfTag = (a.htfMinutes || a.ltfMinutes) ? ` • ${a.htfMinutes ?? 5}m/${a.ltfMinutes ?? 1}m` : '';
-        const lotInfo = !isExpired && a.suggestedLots != null ? ` • Lots: ${Number(a.suggestedLots).toFixed(2)}` : '';
+        const lotInfo = !isExpired && !isSl && !isTp && a.suggestedLots != null ? ` • Lots: ${Number(a.suggestedLots).toFixed(2)}` : '';
         const reasonInfo = isExpired && a.expireReason
           ? ` (${a.expireReason === 'INVALIDATED_BEFORE_FILL' ? 'SL hit before fill' : 'Timed out'})`
-          : (isBe ? ` (+${a.beTriggerR ?? 1.5}R)` : '');
+          : (isBe ? ` (+${a.beTriggerR ?? 1.5}R)` : (isSl ? (a.isBeStop ? ' (0R BE)' : ' (-1R)') : (isTp ? ` (+${a.targetRR ?? 10}R)` : '')));
         const deliverySummary = a.delivery
           ? Object.entries(a.delivery).map(([k, v]) => `${k}: ${v}`).join(' | ')
           : '';
+        const priceLabel = isBe
+          ? `Move SL → ${Number(a.entry50).toFixed(dec)}`
+          : (isSl
+            ? `SL: ${Number(a.exitPrice ?? a.sweepExtreme).toFixed(dec)}`
+            : (isTp
+              ? `TP: ${Number(a.exitPrice ?? a.tradeTp ?? a.entry50).toFixed(dec)}`
+              : `50%: ${Number(a.entry50).toFixed(dec)}`));
+        const titleColor = isExpired || (isSl && a.isBeStop)
+          ? 'text-slate-300'
+          : (isSl ? 'text-rose-300' : (isTp ? 'text-emerald-300' : (isBe ? 'text-sky-300' : 'text-white')));
         return `
           <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs px-2 py-0.5 rounded font-semibold ${badgeColor}">${a.symbol} ${a.direction}${tfTag}</span>
-                <span class="font-semibold ${isExpired ? 'text-slate-300' : (isBe ? 'text-sky-300' : 'text-white')}">${a.eventType}${reasonInfo}</span>
-                <span class="mono ${isExpired ? 'text-slate-400 line-through' : 'text-amber-300 font-bold'}">${isBe ? 'Move SL →' : '50%:'} ${Number(a.entry50).toFixed(dec)}</span>
+                <span class="font-semibold ${titleColor}">${a.eventType}${reasonInfo}</span>
+                <span class="mono ${isExpired ? 'text-slate-400 line-through' : 'text-amber-300 font-bold'}">${priceLabel}</span>
                 <span class="mono text-emerald-300 text-xs">${lotInfo}</span>
               </div>
               <div class="text-xs text-slate-400 mt-1">MSS: ${Number(a.mssLine).toFixed(dec)} • SL: ${Number(a.sweepExtreme).toFixed(dec)} • ${deliverySummary}</div>
@@ -1403,7 +1421,8 @@
         const pairId = document.getElementById('testPairSelect')?.value || 'pair1';
         const testType = document.getElementById('testTypeSelect')?.value || 'ENTRY';
         const pairNum = pairId === 'pair3' ? '3' : (pairId === 'pair2' ? '2' : '1');
-        const typeLabel = testType === 'BE' ? 'Breakeven' : (testType === 'EXPIRED' ? 'Expired Setup' : 'Entry');
+        const typeMap = { BE: 'Breakeven', SL: 'SL Hit', TP: 'TP Hit', EXPIRED: 'Expired Setup', ENTRY: 'Entry' };
+        const typeLabel = typeMap[testType] || 'Entry';
         showInlineStatus(`Dispatching ${typeLabel} test alert for Pair ${pairNum}...`, 'info');
         const res = await fetch('/api/test-alert', {
           method: 'POST',
