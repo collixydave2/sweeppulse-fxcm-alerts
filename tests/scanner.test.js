@@ -447,7 +447,12 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
   );
   assert.equal(expTest.headline, '🧪 TEST — ⏰ GOLD BUY EXPIRED | XAUUSD');
   assert.ok(expTest.textBody.includes('CANCELLED SETUP'));
+  assert.ok(expTest.textBody.includes('• Cancelled Limit: 3558.50'));
+  assert.ok(expTest.textBody.includes('• Stop Loss Ref: 3555.00'));
   assert.ok(expTest.textBody.includes('• Status: SL Hit Before 50% Fill'));
+  assert.ok(!expTest.textBody.includes('MARKET STRUCTURE'));
+  assert.ok(!expTest.textBody.includes('RISK MANAGEMENT'));
+  assert.ok(expTest.telegramHtmlBody.includes('<a href="https://www.tradingview.com/chart/?symbol=FX%3AXAUUSD&amp;interval=1">OPEN LIVE CHART</a>'));
 }
 
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');

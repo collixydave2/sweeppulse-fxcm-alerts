@@ -290,9 +290,9 @@ f_buildAlertMsg(string header, bool isExpiredMsg, string statusTxt, float entP, 
     float actualRisk = lotsA * dA * usdPerPoint
     string div = "━━━━━━━━━━━━━━━━━━"
     string tradeBlk = isExpiredMsg ? ("CANCELLED SETUP\n• Cancelled Limit: " + str.tostring(entP, format.mintick) + "\n• Stop Loss Ref: " + str.tostring(slP, format.mintick) + "\n• Status: " + statusTxt) : ("TRADE DETAILS\n• Entry: " + str.tostring(entP, format.mintick) + "\n• Stop Loss: " + str.tostring(slP, format.mintick) + "\n• Take Profit: " + str.tostring(tpP, format.mintick))
-    string structBlk = "MARKET STRUCTURE\n• " + str.upper(htfLabel) + " Liquidity Sweep: " + str.tostring(sweptP, format.mintick) + "\n• " + str.upper(ltfLabel) + " MSS / CHoCH: " + str.tostring(mssP, format.mintick)
+    string structBlk = isExpiredMsg ? "" : ("\n\nMARKET STRUCTURE\n• " + str.upper(htfLabel) + " Liquidity Sweep: " + str.tostring(sweptP, format.mintick) + "\n• " + str.upper(ltfLabel) + " MSS / CHoCH: " + str.tostring(mssP, format.mintick))
     string riskBlk = isExpiredMsg ? "" : ("\n\nRISK MANAGEMENT\n• Risk-to-Reward: 1:" + str.tostring(targetRR, "#.#") + "\n• Lot Size: " + str.tostring(lotsA, "#.##") + "\n• Risk Amount: $" + str.tostring(actualRisk, "#.##"))
-    header + "\n\n" + div + "\n\n" + tradeBlk + "\n\n" + structBlk + riskBlk + "\n\n" + div
+    header + "\n\n" + div + "\n\n" + tradeBlk + structBlk + riskBlk + "\n\n" + div
 
 f_buildBeAlertMsg(string sideTxt) =>
     string div = "━━━━━━━━━━━━━━━━━━"
