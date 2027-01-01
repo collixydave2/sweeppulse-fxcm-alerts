@@ -246,6 +246,8 @@ bool  bullTap50Fired   = false
 bool  bearTap50Fired   = false
 bool  bullExpiredFired = false
 bool  bearExpiredFired = false
+bool  bullBeFired      = false
+bool  bearBeFired      = false
 float latestBullEntry  = na
 float latestBullSL     = na
 float latestBullTp     = na
@@ -265,6 +267,11 @@ float lastExpEntry     = na
 float lastExpSL        = na
 float lastExpMss       = na
 float lastExpSwept     = na
+float lastBeEntry      = na
+float lastBeSL         = na
+float lastBeTp         = na
+float lastBeMss        = na
+float lastBeSwept      = na
 string lastExpReason   = ""
 
 f_fmtTf(string tf) =>
@@ -286,6 +293,15 @@ f_buildAlertMsg(string header, bool isExpiredMsg, string statusTxt, float entP, 
     string structBlk = "MARKET STRUCTURE\n• " + str.upper(htfLabel) + " Liquidity Sweep: " + str.tostring(sweptP, format.mintick) + "\n• " + str.upper(ltfLabel) + " MSS / CHoCH: " + str.tostring(mssP, format.mintick)
     string riskBlk = isExpiredMsg ? "" : ("\n\nRISK MANAGEMENT\n• Risk-to-Reward: 1:" + str.tostring(targetRR, "#.#") + "\n• Lot Size: " + str.tostring(lotsA, "#.##") + "\n• Risk Amount: $" + str.tostring(actualRisk, "#.##"))
     header + "\n\n" + div + "\n\n" + tradeBlk + "\n\n" + structBlk + riskBlk + "\n\n" + div
+
+f_buildBeAlertMsg(string header, float entP, float slP, float tpP, float sweptP, float mssP) =>
+    [dA, lotsA] = f_calcLots(entP, slP)
+    float actualRisk = lotsA * dA * usdPerPoint
+    string div = "━━━━━━━━━━━━━━━━━━"
+    string actionBlk = "ACTION REQUIRED\n• Move Stop Loss To: " + str.tostring(entP, format.mintick) + " (Entry / 0R)\n• Previous SL: " + str.tostring(slP, format.mintick) + "\n• Trigger Hit: +" + str.tostring(beTriggerR, "#.#") + "R\n• Take Profit: " + str.tostring(tpP, format.mintick)
+    string structBlk = "MARKET STRUCTURE\n• " + str.upper(htfLabel) + " Liquidity Sweep: " + str.tostring(sweptP, format.mintick) + "\n• " + str.upper(ltfLabel) + " MSS / CHoCH: " + str.tostring(mssP, format.mintick)
+    string riskBlk = "\n\nRISK MANAGEMENT\n• Target R:R: 1:" + str.tostring(targetRR, "#.#") + "\n• Lot Size: " + str.tostring(lotsA, "#.##") + "\n• Risk Protected: $" + str.tostring(actualRisk, "#.##")
+    header + "\n\n" + div + "\n\n" + actionBlk + "\n\n" + structBlk + riskBlk + "\n\n" + div
 
 if barstate.isconfirmed
     int tfStepMs = math.max(ltfSec * 1000, chartSec * 1000)
@@ -410,6 +426,15 @@ if barstate.isconfirmed
                         float favMove = tr.isLong ? (h1 - tr.entryPrice) : (tr.entryPrice - l1)
                         if favMove >= riskDist * beTriggerR
                             tr.beMoved := true
+                            if tr.isLong
+                                bullBeFired := true
+                            else
+                                bearBeFired := true
+                            lastBeEntry := tr.entryPrice
+                            lastBeSL    := tr.slPrice
+                            lastBeTp    := tr.tpPrice
+                            lastBeMss   := tr.mssPrice
+                            lastBeSwept := tr.sweptLvl
                             line.set_y1(tr.slLn, tr.entryPrice)
                             line.set_y2(tr.slLn, tr.entryPrice)
                             line.set_color(tr.slLn, entryColor)
@@ -584,7 +609,13 @@ if bullExpiredFired
 if bearExpiredFired
     alert(f_buildAlertMsg("⏰ " + tvAssetTag + " SELL EXPIRED | " + syminfo.ticker, true, lastExpReason, lastExpEntry, lastExpSL, na, lastExpSwept, lastExpMss), alert.freq_once_per_bar_close)
 
-alertcondition(bullChochFired or bearChochFired or bullTap50Fired or bearTap50Fired or bullExpiredFired or bearExpiredFired, title="Any SweepPulse Signal", message="SweepPulse setup triggered/expired on {{ticker}} @ {{close}}")
+if bullBeFired
+    alert(f_buildBeAlertMsg("🛡️ MOVE SL TO BREAKEVEN | " + syminfo.ticker, lastBeEntry, lastBeSL, lastBeTp, lastBeSwept, lastBeMss), alert.freq_once_per_bar_close)
+
+if bearBeFired
+    alert(f_buildBeAlertMsg("🛡️ MOVE SL TO BREAKEVEN | " + syminfo.ticker, lastBeEntry, lastBeSL, lastBeTp, lastBeSwept, lastBeMss), alert.freq_once_per_bar_close)
+
+alertcondition(bullChochFired or bearChochFired or bullTap50Fired or bearTap50Fired or bullExpiredFired or bearExpiredFired or bullBeFired or bearBeFired, title="Any SweepPulse Signal", message="SweepPulse setup triggered/BE/expired on {{ticker}} @ {{close}}")
 
 // ============================================================================
 // STATUS & HISTORIC PERFORMANCE TABLE

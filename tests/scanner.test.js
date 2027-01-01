@@ -132,6 +132,24 @@ const beArmedRes = evaluateSetup({
   nowSec: t0 + 3180,
 });
 assert.equal(beArmedRes.nextState.tradeBeMoved, true, 'Should move SL to Break-Even after +1.5R');
+assert.equal(beArmedRes.events.length, 1, 'Should emit BREAKEVEN_TRIGGERED event');
+assert.equal(beArmedRes.events[0].eventType, 'BREAKEVEN_TRIGGERED');
+assert.equal(beArmedRes.events[0].entry50, 101);
+assert.equal(beArmedRes.events[0].beTriggerR, 1.5);
+
+// Re-scanning with another closed bar while still open must NOT duplicate BREAKEVEN_TRIGGERED
+const beDupCheck = evaluateSetup({
+  symbol: 'XAUUSD',
+  bars1m: [
+    ...bars1mBeCheck,
+    { time: t0 + 3180, open: 105.6, high: 106.2, low: 104.0, close: 105.0, volume: 50 },
+  ],
+  bars5m: bars5mWithSecondSweep,
+  prevState: beArmedRes.nextState,
+  settings: { htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, beTriggerR: 1.5 },
+  nowSec: t0 + 3240,
+});
+assert.equal(beDupCheck.events.length, 0, 'Should not emit duplicate BREAKEVEN_TRIGGERED alert');
 
 const beClosedRes = evaluateSetup({
   symbol: 'XAUUSD',
@@ -377,6 +395,56 @@ assert.equal(weakRes.nextState.bullWaitChoch, false, 'Weak red 5m sweep candle s
   assert.ok(formatted.textBody.includes('• Risk Amount: $7'));
   assert.ok(formatted.telegramHtmlBody.includes('<a href="https://www.tradingview.com/chart/?symbol=FX%3AXAUUSD&amp;interval=1">OPEN LIVE CHART</a>'));
   assert.ok(formatted.discordDescription.includes('**[OPEN LIVE CHART](https://www.tradingview.com/chart/?symbol=FX%3AXAUUSD&interval=1)**'));
+}
+
+// Test 9: Break-Even and Expired Setup test alert payloads
+{
+  const beTest = buildAlertContent(
+    {
+      symbol: 'XAUUSD',
+      tvSymbol: 'FX:XAUUSD',
+      direction: 'LONG',
+      eventType: 'BREAKEVEN_TRIGGERED',
+      htfMinutes: 5,
+      ltfMinutes: 1,
+      targetRR: 10,
+      beTriggerR: 1.5,
+      entry50: 3558.50,
+      sweepExtreme: 3555.00,
+      sweptLevel: 3556.20,
+      mssLine: 3562.00,
+      currentPrice: 3563.75,
+      isTest: true,
+    },
+    { riskUsd: 10, pointValue: 100, targetRR: 10, beTriggerR: 1.5 }
+  );
+  assert.equal(beTest.headline, '🧪 TEST — 🛡️ MOVE SL TO BREAKEVEN | XAUUSD');
+  assert.ok(beTest.textBody.includes('ACTION REQUIRED'));
+  assert.ok(beTest.textBody.includes('• Move Stop Loss To: 3558.50 (Entry / 0R)'));
+  assert.ok(beTest.textBody.includes('• Trigger Hit: +1.5R (3563.75)'));
+
+  const expTest = buildAlertContent(
+    {
+      symbol: 'XAUUSD',
+      tvSymbol: 'FX:XAUUSD',
+      direction: 'LONG',
+      eventType: 'SETUP_EXPIRED',
+      expireReason: 'INVALIDATED_BEFORE_FILL',
+      htfMinutes: 5,
+      ltfMinutes: 1,
+      targetRR: 10,
+      entry50: 3558.50,
+      sweepExtreme: 3555.00,
+      sweptLevel: 3556.20,
+      mssLine: 3562.00,
+      currentPrice: 3554.65,
+      isTest: true,
+    },
+    { riskUsd: 10, pointValue: 100, targetRR: 10 }
+  );
+  assert.equal(expTest.headline, '🧪 TEST — ⏰ GOLD BUY EXPIRED | XAUUSD');
+  assert.ok(expTest.textBody.includes('CANCELLED SETUP'));
+  assert.ok(expTest.textBody.includes('• Status: SL Hit Before 50% Fill'));
 }
 
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');

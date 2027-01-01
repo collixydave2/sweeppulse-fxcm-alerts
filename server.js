@@ -353,6 +353,7 @@ async function runScanCycle() {
         htfMinutes: pair.htfMinutes,
         ltfMinutes: pair.ltfMinutes,
         targetRR: pair.targetRR,
+        beTriggerR: pair.beTriggerR,
       };
       const delivery = await dispatchAlert(config.channels || {}, enrichedEv, pairRiskConfig);
       const lotMeta = computeAlertLotMeta(enrichedEv, pairRiskConfig);
@@ -364,6 +365,8 @@ async function runScanCycle() {
         decimals: pair.decimals,
         htfMinutes: pair.htfMinutes,
         ltfMinutes: pair.ltfMinutes,
+        targetRR: pair.targetRR,
+        beTriggerR: pair.beTriggerR,
         direction: enrichedEv.direction,
         eventType: enrichedEv.eventType,
         expireReason: enrichedEv.expireReason || null,
@@ -560,6 +563,11 @@ app.post('/api/test-alert', async (req, res) => {
       targetRR: matchedPair?.targetRR ?? store.config.targetRR ?? 10.0,
     });
 
+    const rawTestType = String(req.body?.testType || 'ENTRY').trim().toUpperCase();
+    const isBeTest = rawTestType === 'BE' || rawTestType === 'BREAKEVEN' || rawTestType === 'BREAKEVEN_TRIGGERED';
+    const isExpTest = rawTestType === 'EXPIRED' || rawTestType === 'SETUP_EXPIRED';
+    const beTriggerR = Number(matchedPair?.beTriggerR ?? store.config.beTriggerR ?? 1.5);
+
     const sample = inst.key.includes('XAU')
       ? { entry50: 3558.50, mssLine: 3562.00, sweepExtreme: 3555.00, sweptLevel: 3556.20, currentPrice: 3562.40 }
       : inst.key.includes('XAG')
@@ -567,6 +575,13 @@ app.post('/api/test-alert', async (req, res) => {
         : inst.key.includes('NAS')
           ? { entry50: 27385.0, mssLine: 27410.0, sweepExtreme: 27360.0, sweptLevel: 27368.5, currentPrice: 27412.5 }
           : { entry50: 1.0850, mssLine: 1.0860, sweepExtreme: 1.0840, sweptLevel: 1.0843, currentPrice: 1.0862 };
+
+    const slDistSample = Math.abs(sample.entry50 - sample.sweepExtreme);
+    if (isBeTest) {
+      sample.currentPrice = Number((sample.entry50 + slDistSample * beTriggerR).toFixed(inst.decimals));
+    } else if (isExpTest) {
+      sample.currentPrice = Number((sample.sweepExtreme - slDistSample * 0.1).toFixed(inst.decimals));
+    }
 
     const testEvent = {
       pairId: matchedPair?.id || 'pair1',
@@ -576,18 +591,21 @@ app.post('/api/test-alert', async (req, res) => {
       htfMinutes: matchedPair?.htfMinutes ?? 5,
       ltfMinutes: matchedPair?.ltfMinutes ?? 1,
       targetRR: riskConfig.targetRR,
+      beTriggerR,
       direction: 'LONG',
-      eventType: 'TEST',
+      eventType: isBeTest ? 'BREAKEVEN_TRIGGERED' : (isExpTest ? 'SETUP_EXPIRED' : 'TEST'),
+      expireReason: isExpTest ? 'INVALIDATED_BEFORE_FILL' : undefined,
+      isTest: true,
       ...sample,
     };
 
-    const delivery = await dispatchAlert(channels, testEvent, riskConfig);
+    const delivery = await dispatchAlert(channels, testEvent, { ...riskConfig, beTriggerR });
     const lotMeta = computeAlertLotMeta(testEvent, riskConfig);
     const alertDoc = {
       id: crypto.randomUUID(),
       ...testEvent,
       slDistance: lotMeta.slDistance,
-      suggestedLots: lotMeta.suggestedLots,
+      suggestedLots: isExpTest ? null : lotMeta.suggestedLots,
       delivery,
       createdAt: new Date().toISOString(),
     };
