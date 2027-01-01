@@ -129,7 +129,6 @@ function buildEnvConfig() {
     if (envPairs?.[idx]) {
       const envPair = { ...envPairs[idx] };
       if (
-        idx === 2 &&
         String(envPair.symbol || '').trim().toUpperCase().replace(/^[A-Z0-9_]+:/, '') === 'NAS100' &&
         Number(envPair.htfMinutes) === 15 &&
         [1, 3].includes(Number(envPair.ltfMinutes || 1))
@@ -234,17 +233,22 @@ function loadStore() {
 
   let tradeHistory = Array.isArray(saved.tradeHistory) ? saved.tradeHistory : [];
   let lastBackfillCoverage = Array.isArray(saved.lastBackfillCoverage) ? saved.lastBackfillCoverage : [];
-  if (!saved.nas3m1mMigratedV2 && pairConfigs[2]?.symbol === 'NAS100' && pairConfigs[2].htfMinutes === 15 && [1, 3].includes(pairConfigs[2].ltfMinutes)) {
-    pairConfigs[2] = sanitizePairConfig({ ...pairConfigs[2], htfMinutes: 3, ltfMinutes: 1 }, pairConfigs[2], 2);
-    delete scannerStates.pair3;
-    tradeHistory = tradeHistory.filter((t) => t.pairId !== 'pair3');
-    lastBackfillCoverage = lastBackfillCoverage.filter((c) => c.pairId !== 'pair3');
+  if (!saved.nas3m1mMigratedV3) {
+    for (let i = 0; i < pairConfigs.length; i++) {
+      const p = pairConfigs[i];
+      if (p?.symbol === 'NAS100' && p.htfMinutes === 15 && [1, 3].includes(p.ltfMinutes)) {
+        pairConfigs[i] = sanitizePairConfig({ ...p, htfMinutes: 3, ltfMinutes: 1 }, p, i);
+        delete scannerStates[p.id];
+        tradeHistory = tradeHistory.filter((t) => t.pairId !== p.id);
+        lastBackfillCoverage = lastBackfillCoverage.filter((c) => c.pairId !== p.id);
+      }
+    }
   }
 
   const store = {
     config,
     hasRuntimeSave: Boolean(saved.hasRuntimeSave),
-    nas3m1mMigratedV2: true,
+    nas3m1mMigratedV3: true,
     lastCronScanAt: saved.lastCronScanAt || null,
     scannerStates,
     alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
