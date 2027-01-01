@@ -1438,17 +1438,18 @@
         const entries = Object.entries(data.delivery || {});
         const hasError = entries.some(([, v]) => String(v).startsWith('error') || String(v).startsWith('skipped'));
         const summary = entries.map(([k, v]) => `${k}: ${v}`).join(' | ');
+        const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const badges = entries.map(([k, v]) => {
           const ok = String(v).startsWith('sent');
           const cls = ok ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : (v === 'disabled' ? 'bg-slate-800 text-slate-400 border-slate-700' : 'bg-rose-500/20 text-rose-300 border-rose-500/40');
-          return `<div class="px-2.5 py-1.5 rounded-lg border text-xs ${cls}"><strong>${k}:</strong> ${v}</div>`;
+          return `<div class="px-2.5 py-1.5 rounded-lg border text-xs break-words ${cls}"><strong>${esc(k)}:</strong> ${esc(v)}</div>`;
         }).join('');
         showToast(`Test dispatched → ${summary}`, hasError ? 'info' : 'success');
         showInlineStatus(`<div class="font-semibold mb-2">Test Alert Delivery Results:</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${badges}</div>`, hasError ? 'info' : 'success');
         await refreshState({ restoreLocalIfEmpty: false });
       } catch (err) {
         showToast(`Test error: ${err.message}`, 'error');
-        showInlineStatus(`Test error: ${err.message}`, 'error');
+        showInlineStatus(`Test error: ${String(err.message || '').replace(/</g, '&lt;')}`, 'error');
       } finally {
         btn.disabled = false;
         btn.textContent = 'Send Test Alert';
