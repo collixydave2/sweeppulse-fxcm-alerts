@@ -398,6 +398,7 @@ function loadStore() {
     lastCronScanAt: saved.lastCronScanAt || null,
     scannerStates,
     alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
+    deliveredAlertKeys: Array.isArray(saved.deliveredAlertKeys) ? saved.deliveredAlertKeys.slice(-500) : [],
     tradeHistory,
     lastBackfillCoverage,
   };
@@ -567,6 +568,7 @@ async function runScanCycle() {
       bars5m: market.bars5m,
       prevState,
       settings: pair,
+      coldStartCatchupSec: prevState ? 0 : 300,
     });
 
     const pairRiskConfig = getRiskConfig({
@@ -599,7 +601,19 @@ async function runScanCycle() {
       }
     }
 
+    if (!Array.isArray(store.deliveredAlertKeys)) store.deliveredAlertKeys = [];
+    const deliveredSet = new Set(store.deliveredAlertKeys);
+
     for (const ev of events) {
+      const stableTimeKey = ev.tradeFillTime || ev.barTime || '';
+      const alertKey = `${pair.id}_${ev.eventType}_${ev.direction}_${stableTimeKey}_${ev.entry50}`;
+      if (deliveredSet.has(alertKey)) continue;
+      deliveredSet.add(alertKey);
+      store.deliveredAlertKeys.push(alertKey);
+      if (store.deliveredAlertKeys.length > 500) {
+        store.deliveredAlertKeys = store.deliveredAlertKeys.slice(-500);
+      }
+
       const enrichedEv = {
         ...ev,
         pairId: pair.id,
@@ -1101,6 +1115,7 @@ app.post('/api/test-alert', async (req, res) => {
     });
 
     const rawTestType = String(req.body?.testType || 'ENTRY').trim().toUpperCase();
+    const isChochTest = rawTestType === 'CHOCH' || rawTestType === 'CHOCH_CONFIRMED' || rawTestType === 'SETUP';
     const isBeTest = rawTestType === 'BE' || rawTestType === 'BREAKEVEN' || rawTestType === 'BREAKEVEN_TRIGGERED';
     const isExpTest = rawTestType === 'EXPIRED' || rawTestType === 'SETUP_EXPIRED';
     const isSlTest = rawTestType === 'SL' || rawTestType === 'SL_HIT';
@@ -1127,9 +1142,9 @@ app.post('/api/test-alert', async (req, res) => {
       sample.currentPrice = tpSample;
     }
 
-    const eventType = isBeTest
-      ? 'BREAKEVEN_TRIGGERED'
-      : (isSlTest ? 'SL_HIT' : (isTpTest ? 'TP_HIT' : (isExpTest ? 'SETUP_EXPIRED' : 'TEST')));
+    const eventType = isChochTest
+      ? 'CHOCH_CONFIRMED'
+      : (isBeTest ? 'BREAKEVEN_TRIGGERED' : (isSlTest ? 'SL_HIT' : (isTpTest ? 'TP_HIT' : (isExpTest ? 'SETUP_EXPIRED' : 'TEST'))));
 
     const testEvent = {
       pairId: matchedPair?.id || 'pair1',

@@ -712,4 +712,191 @@ console.log('17. Testing HTF equal-low left-tie pivot detection...');
   assert.equal(resTie.nextState.bullSweptLvl, 100, 'Swept level should match equal-low pivot 100');
 }
 
+// ---------------------------------------------------------------------------
+// 18. Cold-start catchup (BTCUSD 60m/30m SETUP_EXPIRED within 5-min window)
+// ---------------------------------------------------------------------------
+console.log('18. Testing cold-start catchup window for recent SETUP_EXPIRED and older signal suppression...');
+{
+  const btcHtf0 = 1767200400; // aligned to 3600s
+  const btcHtf = makeBars(btcHtf0, 3600, [
+    [50000, 50200, 49800, 50100],
+    [50100, 51000, 50000, 50800], // pivot high = 51000
+    [50800, 50900, 50400, 50500], // confirms pivot high 51000 at btcHtf0 + 3*3600
+    [50950, 51200, 50700, 50850], // sweeps 51000 (high=51200 > 51000, close=50850 <= open), confirms at btcHtf0 + 4*3600
+    [50850, 50900, 50550, 50650],
+    [50650, 50800, 50500, 50600],
+  ]);
+  const btcLtfPrices = [
+    [50000, 50200, 49850, 50100], // 0: +0*1800
+    [50100, 50250, 49900, 50150], // 1: +1*1800
+    [50150, 51000, 50000, 50800], // 2: +2*1800
+    [50800, 50900, 50400, 50500], // 3: +3*1800
+    [50950, 51000, 50850, 50900], // 4: +4*1800
+    [50900, 50950, 50780, 50880], // 5: +5*1800 -> LTF pivot low = 50780
+    [50880, 50960, 50850, 50920], // 6: +6*1800 -> confirms pivot low 50780 at +7*1800 (before HTF sweep confirm +8*1800)
+    [50920, 51200, 50800, 50850], // 7: +7*1800
+    [50850, 50880, 50600, 50650], // 8: +8*1800 -> sweep confirmTime -> CHoCH closes 50650 < 50780 -> entry50=(51200+50780)/2=50990
+    [50650, 50900, 50550, 50700], // 9: +9*1800 (barIdx - bearChochBarIdx = 1)
+    [50700, 50920, 50600, 50750], // 10: +10*1800 (barIdx - bearChochBarIdx = 2)
+    [50750, 50940, 50620, 50720], // 11: +11*1800 (barIdx - bearChochBarIdx = 3 > 2 -> TIME_EXPIRED, closes at btcHtf0 + 12*1800)
+  ];
+  const btcLtf = makeBars(btcHtf0, 1800, btcLtfPrices);
+  const closeOfExpirySec = btcHtf0 + 12 * 1800;
+
+  const coldWithCatchup = evaluateSetup({
+    symbol: 'BTCUSD',
+    bars1m: btcLtf,
+    bars5m: btcHtf,
+    prevState: null,
+    settings: {
+      htfMinutes: 60,
+      ltfMinutes: 30,
+      htfPivotLen: 1,
+      ltfPivotLen: 1,
+      maxChochWaitBars: 10,
+      maxEntryWaitBars: 2,
+      minSlAtrMult: 0,
+      singleActiveSetup: true,
+    },
+    nowSec: closeOfExpirySec + 120,
+    coldStartCatchupSec: 300,
+  });
+  const expEvents = coldWithCatchup.events.filter((e) => e.eventType === 'SETUP_EXPIRED');
+  const chochEvents = coldWithCatchup.events.filter((e) => e.eventType === 'CHOCH_CONFIRMED');
+  assert.equal(expEvents.length, 1, 'Cold-start catchup should emit recently closed SETUP_EXPIRED within 5 minutes');
+  assert.equal(expEvents[0].expireReason, 'TIME_EXPIRED');
+  assert.equal(expEvents[0].direction, 'SHORT');
+  assert.equal(expEvents[0].barTime, btcHtf0 + 11 * 1800);
+  assert.equal(chochEvents.length, 0, 'Cold-start catchup must NOT replay older historical CHOCH_CONFIRMED signals outside 5-min window');
+
+  const coldNoCatchup = evaluateSetup({
+    symbol: 'BTCUSD',
+    bars1m: btcLtf,
+    bars5m: btcHtf,
+    prevState: null,
+    settings: {
+      htfMinutes: 60,
+      ltfMinutes: 30,
+      htfPivotLen: 1,
+      ltfPivotLen: 1,
+      maxChochWaitBars: 10,
+      maxEntryWaitBars: 2,
+      minSlAtrMult: 0,
+      singleActiveSetup: true,
+    },
+    nowSec: closeOfExpirySec + 120,
+    coldStartCatchupSec: 0,
+  });
+  assert.equal(coldNoCatchup.events.length, 0, 'With coldStartCatchupSec=0, cold start suppresses all historical alerts');
+}
+
+// ---------------------------------------------------------------------------
+// 19. Live forming-bar multi-scan state & live BREAKEVEN_TRIGGERED
+// ---------------------------------------------------------------------------
+console.log('19. Testing multi-scan live1m fill state preservation and live BE trigger...');
+{
+  // Using base t0/bars5m/bars1m: CHoCH fires on t0+1860 (entry50=101, stop=98, risk=3 -> BE 1.5R=105.5)
+  // First seed initialized state right after t0+1860 closes (at nowSec = t0+1920)
+  const barsUpToChoch = bars1m.filter((b) => b.time <= t0 + 1860);
+  const seeded = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: barsUpToChoch,
+    bars5m,
+    prevState: null,
+    settings: { htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, beTriggerR: 1.5 },
+    nowSec: t0 + 1920,
+  });
+  assert.equal(seeded.nextState.bullWait50, true);
+
+  // Scan #1 during forming bar t0+1920 (nowSec = t0+1950): wick taps 100.8 <= entry50 (101)
+  const barsScan1 = [
+    ...barsUpToChoch,
+    { time: t0 + 1920, open: 105.0, high: 105.2, low: 100.8, close: 102.0, volume: 100 },
+  ];
+  const scan1 = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: barsScan1,
+    bars5m,
+    prevState: seeded.nextState,
+    settings: { htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, beTriggerR: 1.5 },
+    nowSec: t0 + 1950,
+  });
+  assert.equal(scan1.events.filter((e) => e.eventType === 'ENTRY_50_TAPPED').length, 1, 'First live forming tap should emit ENTRY_50_TAPPED');
+  assert.equal(scan1.nextState.inTrade, true);
+  assert.equal(scan1.nextState.bullWait50, false);
+
+  // Scan #2 on SAME forming bar (t0+1920), 20s later: note wait->fill transition must still occur and trigger live BE when high hits 105.8 (+1.5R = 105.5)
+  const barsScan2 = [
+    ...barsUpToChoch,
+    { time: t0 + 1920, open: 105.0, high: 105.8, low: 100.8, close: 105.6, volume: 100 },
+  ];
+  // Wait: in live1m BE check requires live1m.time > state.tradeFillTime; on subsequent forming bar t0+1980, tradeFillTime was recorded on t0+1920!
+  // Let's check both: repeat scan on t0+1920 (keeps inTrade=true, no duplicate ENTRY_50_TAPPED) AND next forming bar t0+1980 hitting BE!
+  const scan2SameBar = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: barsScan2,
+    bars5m,
+    prevState: scan1.nextState,
+    settings: { htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, beTriggerR: 1.5 },
+    nowSec: t0 + 1970,
+  });
+  assert.equal(scan2SameBar.events.filter((e) => e.eventType === 'ENTRY_50_TAPPED').length, 0, 'Repeat scan on same forming bar must not duplicate ENTRY_50_TAPPED');
+  assert.equal(scan2SameBar.nextState.inTrade, true, 'Repeat scan on same forming bar must keep inTrade=true instead of reverting to Wait 50%');
+  assert.equal(scan2SameBar.nextState.bullWait50, false, 'Repeat scan on same forming bar must keep bullWait50=false');
+
+  // Next forming bar t0+1980 (t0+1920 closed as tap bar, t0+1980 forming reaches +1.5R = 105.5)
+  const barsScan3 = [
+    ...barsUpToChoch,
+    { time: t0 + 1920, open: 105.0, high: 105.2, low: 100.8, close: 102.5, volume: 100 },
+    { time: t0 + 1980, open: 102.5, high: 105.8, low: 102.4, close: 105.6, volume: 100 },
+  ];
+  const scan3BeLive = evaluateSetup({
+    symbol: 'XAUUSD',
+    bars1m: barsScan3,
+    bars5m,
+    prevState: scan2SameBar.nextState,
+    settings: { htfPivotLen: 1, ltfPivotLen: 1, singleActiveSetup: true, beTriggerR: 1.5 },
+    nowSec: t0 + 2010,
+  });
+  const liveBeEv = scan3BeLive.events.find((e) => e.eventType === 'BREAKEVEN_TRIGGERED');
+  assert.ok(liveBeEv, 'Live forming bar reaching +1.5R must emit BREAKEVEN_TRIGGERED');
+  assert.equal(liveBeEv.tradeFillTime, t0 + 1920, 'Live BREAKEVEN_TRIGGERED must include stable tradeFillTime');
+  assert.equal(scan3BeLive.nextState.tradeBeMoved, true);
+}
+
+// ---------------------------------------------------------------------------
+// 20. All 6 alert types format cleanly in buildAlertContent
+// ---------------------------------------------------------------------------
+console.log('20. Testing buildAlertContent across all 6 event types...');
+{
+  const allEventTypes = ['CHOCH_CONFIRMED', 'ENTRY_50_TAPPED', 'BREAKEVEN_TRIGGERED', 'SETUP_EXPIRED', 'TP_HIT', 'SL_HIT'];
+  for (const eventType of allEventTypes) {
+    const out = buildAlertContent(
+      {
+        symbol: 'BTCUSD',
+        tvSymbol: 'COINBASE:BTCUSD',
+        direction: 'SHORT',
+        eventType,
+        expireReason: eventType === 'SETUP_EXPIRED' ? 'TIME_EXPIRED' : undefined,
+        htfMinutes: 60,
+        ltfMinutes: 30,
+        targetRR: 10,
+        beTriggerR: 1.5,
+        entry50: 50893.92,
+        mssLine: 50780.0,
+        sweepExtreme: 51007.83,
+        sweptLevel: 50980.0,
+        tradeTp: 49754.82,
+        exitPrice: eventType === 'TP_HIT' ? 49754.82 : (eventType === 'SL_HIT' ? 51007.83 : null),
+        currentPrice: 50850.0,
+      },
+      { riskUsd: 10, pointValue: 1, targetRR: 10 }
+    );
+    assert.ok(out.headline && out.headline.length > 5, `Missing headline for ${eventType}`);
+    assert.ok(out.textBody && out.textBody.includes('OPEN LIVE CHART'), `Missing body/link for ${eventType}`);
+    assert.ok(out.discordDescription && out.discordDescription.includes('OPEN LIVE CHART'), `Missing Discord description for ${eventType}`);
+    assert.ok(out.telegramHtmlBody && out.telegramHtmlBody.includes('OPEN LIVE CHART'), `Missing Telegram HTML for ${eventType}`);
+  }
+}
+
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');
