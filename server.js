@@ -34,6 +34,32 @@ const DEFAULT_PAIR_PRESETS = [
   { id: 'pair4', symbol: 'BTCUSD', htfMinutes: 60, ltfMinutes: 30, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 1, singleActiveSetup: true },
 ];
 
+function pairRulesSignature(p = {}) {
+  return [
+    String(p.symbol || '').trim().toUpperCase(),
+    Number(p.htfMinutes || 5),
+    Number(p.ltfMinutes || 1),
+    Number(p.htfPivotLen || 2),
+    Number(p.htfPoolSize || 6),
+    Number(p.ltfPivotLen || 6),
+    Number(p.maxChochWaitBars || 30),
+    Number(p.maxEntryWaitBars || 45),
+    Number(p.minSlAtrMult ?? 1.0),
+    Number(p.beTriggerR ?? 1.5),
+    Number(p.targetRR || 10.0),
+    p.allowLongs !== false ? 1 : 0,
+    p.allowShorts !== false ? 1 : 0,
+    p.singleActiveSetup !== false ? 1 : 0,
+    p.requireSweepCandleClose !== false ? 1 : 0,
+  ].join('|');
+}
+
+function isLegacy3xRuleSet(p = {}) {
+  const maxC = Number(p.maxChochWaitBars);
+  const maxE = Number(p.maxEntryWaitBars);
+  return maxE === 135 || (maxC === 90 && maxE >= 90);
+}
+
 function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
   const preset = DEFAULT_PAIR_PRESETS[idx] || DEFAULT_PAIR_PRESETS[0];
   const defaultId = `pair${idx + 1}`;
@@ -117,6 +143,12 @@ function buildEnvConfig() {
     },
   };
 
+  if (isLegacy3xRuleSet(base)) {
+    base.maxChochWaitBars = 30;
+    base.maxEntryWaitBars = 45;
+    if (base.minSlAtrMult < 1.0) base.minSlAtrMult = 1.0;
+  }
+
   let envPairs = null;
   if (process.env.PAIRS_JSON) {
     try {
@@ -142,6 +174,15 @@ function buildEnvConfig() {
       ) {
         envPair.htfMinutes = 15;
         envPair.ltfMinutes = 1;
+      }
+      if (isLegacy3xRuleSet(envPair)) {
+        envPair.htfPivotLen = 2;
+        envPair.htfPoolSize = 6;
+        envPair.ltfPivotLen = 6;
+        envPair.maxChochWaitBars = 30;
+        envPair.maxEntryWaitBars = 45;
+        envPair.minSlAtrMult = 1.0;
+        envPair.beTriggerR = 1.5;
       }
       if (
         idx === 3 &&
@@ -299,6 +340,63 @@ function loadStore() {
     lastBackfillCoverage = lastBackfillCoverage.filter((c) => !isStaleSilver(c));
   }
 
+  if (!saved.xauPineParityMigratedV1) {
+    const xauPineDefaults = {
+      htfMinutes: 5,
+      ltfMinutes: 1,
+      htfPivotLen: 2,
+      htfPoolSize: 6,
+      ltfPivotLen: 6,
+      maxChochWaitBars: 30,
+      maxEntryWaitBars: 45,
+      minSlAtrMult: 1.0,
+      beTriggerR: 1.5,
+      targetRR: 10.0,
+      allowLongs: true,
+      allowShorts: true,
+      singleActiveSetup: true,
+      requireSweepCandleClose: true,
+    };
+    const xauSignature = pairRulesSignature({ symbol: 'XAUUSD', ...xauPineDefaults });
+    const resetPairIds = new Set();
+    for (let i = 0; i < pairConfigs.length; i++) {
+      const p = pairConfigs[i];
+      if (!p) continue;
+      if (p.symbol === 'XAUUSD' && pairRulesSignature(p) !== xauSignature) {
+        pairConfigs[i] = sanitizePairConfig({ ...p, ...xauPineDefaults }, p, i);
+        delete scannerStates[p.id];
+        resetPairIds.add(p.id);
+      } else if (isLegacy3xRuleSet(p)) {
+        pairConfigs[i] = sanitizePairConfig({
+          ...p,
+          htfPivotLen: 2,
+          htfPoolSize: 6,
+          ltfPivotLen: 6,
+          maxChochWaitBars: 30,
+          maxEntryWaitBars: 45,
+          minSlAtrMult: 1.0,
+          beTriggerR: 1.5,
+        }, p, i);
+        delete scannerStates[p.id];
+        resetPairIds.add(p.id);
+      }
+    }
+    const cleanPairMap = new Map(pairConfigs.map((p) => [p.id, pairRulesSignature(p)]));
+    tradeHistory = tradeHistory.filter((t) => {
+      if (t.fromCsv) return true;
+      if (resetPairIds.has(t.pairId) || t.symbol === 'XAUUSD' || t.pairId === 'pair1') {
+        return t.rulesSignature && t.rulesSignature === cleanPairMap.get(t.pairId);
+      }
+      return true;
+    });
+    lastBackfillCoverage = lastBackfillCoverage.filter((c) => {
+      if (resetPairIds.has(c.pairId) || c.symbol === 'XAUUSD' || c.pairId === 'pair1') {
+        return c.rulesSignature && c.rulesSignature === cleanPairMap.get(c.pairId);
+      }
+      return true;
+    });
+  }
+
   const pairMap = new Map(pairConfigs.map((p) => [p.id, p]));
   tradeHistory = tradeHistory.map((t) => {
     const p = pairMap.get(t.pairId);
@@ -313,6 +411,7 @@ function loadStore() {
     hasRuntimeSave: Boolean(saved.hasRuntimeSave),
     nas3m1mMigratedV3: true,
     silver15m1mMigratedV1: true,
+    xauPineParityMigratedV1: true,
     btcRiskAlignedV1: true,
     htfPivotTieMigratedV1: true,
     lastCronScanAt: saved.lastCronScanAt || null,
@@ -423,6 +522,7 @@ function appendClosedTradeToHistory(pair, ev, nowIso = new Date().toISOString(),
     stopLoss: ev.sweepExtreme,
     exitPrice: ev.exitPrice ?? ev.currentPrice,
     targetRR: pair.targetRR,
+    rulesSignature: pairRulesSignature(pair),
     filledAt,
     closedAt,
   });
@@ -672,13 +772,20 @@ app.post('/api/backfill-history', async (req, res) => {
 
       const earliestEvalSec = evalLtfBars[0]?.time;
       const latestEvalSec = evalLtfBars.at(-1)?.time;
+      const pairSig = pairRulesSignature(pair);
       const beforeKeys = new Set(
         (store.tradeHistory || []).filter((t) => t.pairId === pair.id).map((t) => t.tradeKey)
       );
       if (Array.isArray(store.tradeHistory) && earliestEvalSec && latestEvalSec) {
         store.tradeHistory = store.tradeHistory.filter((t) => {
           if (t.pairId !== pair.id) return true;
-          if (!t.fromCsv && (t.symbol !== pair.symbol || Number(t.htfMinutes) !== Number(pair.htfMinutes) || Number(t.ltfMinutes) !== Number(pair.ltfMinutes))) {
+          if (
+            !t.fromCsv &&
+            (t.symbol !== pair.symbol ||
+              Number(t.htfMinutes) !== Number(pair.htfMinutes) ||
+              Number(t.ltfMinutes) !== Number(pair.ltfMinutes) ||
+              (t.rulesSignature && t.rulesSignature !== pairSig))
+          ) {
             return false;
           }
           const ms = Date.parse(t.filledAt || t.closedAt);
@@ -709,6 +816,7 @@ app.post('/api/backfill-history', async (req, res) => {
         tvSymbol: pair.tvSymbol,
         htfMinutes: pair.htfMinutes,
         ltfMinutes: pair.ltfMinutes,
+        rulesSignature: pairSig,
         ok: true,
         source: market.source || 'TradingView',
         bars: market.bars1m?.length || 0,
@@ -887,11 +995,13 @@ app.post('/api/config', (req, res) => {
     );
   }
 
+  const changedRulePairIds = new Set();
   for (let i = 0; i < pairConfigs.length; i++) {
     const oldP = prevPairs[i];
     const newP = pairConfigs[i];
-    if (oldP && (oldP.symbol !== newP.symbol || oldP.htfMinutes !== newP.htfMinutes || oldP.ltfMinutes !== newP.ltfMinutes)) {
+    if (oldP && pairRulesSignature(oldP) !== pairRulesSignature(newP)) {
       delete store.scannerStates[newP.id];
+      changedRulePairIds.add(newP.id);
     }
   }
 
@@ -950,15 +1060,29 @@ app.post('/api/config', (req, res) => {
     store.tradeHistory = store.tradeHistory.filter((t) => {
       const p = activePairMap.get(t.pairId);
       if (!p) return true;
-      if (!t.fromCsv && (t.symbol !== p.symbol || Number(t.htfMinutes) !== Number(p.htfMinutes) || Number(t.ltfMinutes) !== Number(p.ltfMinutes))) {
+      if (t.fromCsv) return true;
+      if (changedRulePairIds.has(t.pairId)) return false;
+      if (t.symbol !== p.symbol || Number(t.htfMinutes) !== Number(p.htfMinutes) || Number(t.ltfMinutes) !== Number(p.ltfMinutes)) {
+        return false;
+      }
+      if (t.rulesSignature && t.rulesSignature !== pairRulesSignature(p)) {
         return false;
       }
       return true;
     });
   }
+  if (Array.isArray(store.lastBackfillCoverage) && changedRulePairIds.size > 0) {
+    store.lastBackfillCoverage = store.lastBackfillCoverage.filter((c) => !changedRulePairIds.has(c.pairId));
+  }
   recalcHistoryPnlForPairs();
   saveStore(store);
-  return res.json({ ok: true, config: store.config, tradeHistory: store.tradeHistory });
+  return res.json({
+    ok: true,
+    rulesChanged: changedRulePairIds.size > 0,
+    config: store.config,
+    tradeHistory: store.tradeHistory,
+    backfillCoverage: store.lastBackfillCoverage || [],
+  });
 });
 
 app.post('/api/scan-now', async (req, res) => {

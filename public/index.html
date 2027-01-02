@@ -1049,6 +1049,26 @@
       );
     }
 
+    function pairRulesSignatureUi(p = {}) {
+      return [
+        String(p.symbol || '').trim().toUpperCase(),
+        Number(p.htfMinutes || 5),
+        Number(p.ltfMinutes || 1),
+        Number(p.htfPivotLen || 2),
+        Number(p.htfPoolSize || 6),
+        Number(p.ltfPivotLen || 6),
+        Number(p.maxChochWaitBars || 30),
+        Number(p.maxEntryWaitBars || 45),
+        Number(p.minSlAtrMult ?? 1.0),
+        Number(p.beTriggerR ?? 1.5),
+        Number(p.targetRR || 10.0),
+        p.allowLongs !== false ? 1 : 0,
+        p.allowShorts !== false ? 1 : 0,
+        p.singleActiveSetup !== false ? 1 : 0,
+        p.requireSweepCandleClose !== false ? 1 : 0,
+      ].join('|');
+    }
+
     function saveConfigLocal(cfg) {
       try {
         if (!cfg) return;
@@ -1056,7 +1076,7 @@
         if ([cfg.cronToken, ch.telegramBotToken, ch.discordWebhookUrl, ch.resendApiKey, ch.smtpPass].includes('********')) {
           return;
         }
-        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify({ ...cfg, schemaVersion: 7 }));
+        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify({ ...cfg, schemaVersion: 8 }));
       } catch {}
     }
 
@@ -1065,15 +1085,36 @@
         const raw = localStorage.getItem(LS_CONFIG_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed && (parsed.schemaVersion || 0) < 7 && Array.isArray(parsed.pairConfigs)) {
+        if (parsed && (parsed.schemaVersion || 0) < 8 && Array.isArray(parsed.pairConfigs)) {
           parsed.pairConfigs = parsed.pairConfigs.map((p) => {
-            if (p && String(p.symbol || '').toUpperCase().includes('NAS100') && Number(p.htfMinutes) === 15 && [1, 3].includes(Number(p.ltfMinutes || 1))) {
-              return { ...p, htfMinutes: 3, ltfMinutes: 1 };
+            if (!p) return p;
+            let next = { ...p };
+            const sym = String(next.symbol || '').toUpperCase();
+            if (sym.includes('NAS100') && Number(next.htfMinutes) === 15 && [1, 3].includes(Number(next.ltfMinutes || 1))) {
+              next = { ...next, htfMinutes: 3, ltfMinutes: 1 };
             }
-            if (p && String(p.symbol || '').toUpperCase().includes('XAGUSD') && (Number(p.htfMinutes) !== 15 || Number(p.ltfMinutes) !== 1)) {
-              return { ...p, htfMinutes: 15, ltfMinutes: 1 };
+            if (sym.includes('XAGUSD') && (Number(next.htfMinutes) !== 15 || Number(next.ltfMinutes) !== 1)) {
+              next = { ...next, htfMinutes: 15, ltfMinutes: 1 };
             }
-            return p;
+            const is3x = Number(next.maxEntryWaitBars) === 135 || (Number(next.maxChochWaitBars) === 90 && Number(next.maxEntryWaitBars) >= 90);
+            if (is3x || sym === 'XAUUSD' || sym === 'FX:XAUUSD') {
+              next = {
+                ...next,
+                htfMinutes: sym.includes('XAU') ? 5 : next.htfMinutes,
+                ltfMinutes: sym.includes('XAU') ? 1 : next.ltfMinutes,
+                htfPivotLen: 2,
+                htfPoolSize: 6,
+                ltfPivotLen: 6,
+                maxChochWaitBars: 30,
+                maxEntryWaitBars: 45,
+                minSlAtrMult: 1.0,
+                beTriggerR: 1.5,
+                targetRR: sym.includes('XAU') ? 10.0 : next.targetRR,
+                singleActiveSetup: true,
+                requireSweepCandleClose: true,
+              };
+            }
+            return next;
           });
         }
         return parsed;
@@ -1443,8 +1484,8 @@
     // =========================================================================
     // TRADE CALENDAR HISTORY (BE / TP / SL)
     // =========================================================================
-    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v8';
-    const LS_COVERAGE_KEY = 'sweeppulse_backfill_cov_v7';
+    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v9';
+    const LS_COVERAGE_KEY = 'sweeppulse_backfill_cov_v8';
     let tradeHistoryCache = [];
     let backfillCoverageCache = [];
     {
@@ -2116,7 +2157,7 @@
         for (const [k, v] of Object.entries(localCfg.channels || {})) {
           if (!mergedChannels[k] && v !== undefined && v !== '') mergedChannels[k] = v;
         }
-        const useLocalPairs = Array.isArray(localCfg.pairConfigs) && localCfg.pairConfigs.length >= 4 && (localCfg.schemaVersion || 0) >= 7;
+        const useLocalPairs = Array.isArray(localCfg.pairConfigs) && localCfg.pairConfigs.length >= 4 && (localCfg.schemaVersion || 0) >= 8;
         const mergedRestore = {
           ...data.config,
           ...(useLocalPairs ? localCfg : {}),
@@ -2153,29 +2194,50 @@
       }
       syncTradeHistory(data.tradeHistory || []);
       const cfgPairs = currentConfig?.pairConfigs || [];
+      const sigById = new Map(cfgPairs.map((p) => [p.id, pairRulesSignatureUi(p)]));
       const hasStaleTfCache = cfgPairs.some((p) => {
         const cov = backfillCoverageCache.find((c) => c.pairId === p.id);
-        const covMismatch = cov && (Number(cov.htfMinutes) !== Number(p.htfMinutes) || Number(cov.ltfMinutes) !== Number(p.ltfMinutes));
-        const histMismatch = tradeHistoryCache.some((t) => t.pairId === p.id && (Number(t.htfMinutes) !== Number(p.htfMinutes) || Number(t.ltfMinutes) !== Number(p.ltfMinutes)));
+        const sig = sigById.get(p.id);
+        const covMismatch = cov && (
+          Number(cov.htfMinutes) !== Number(p.htfMinutes) ||
+          Number(cov.ltfMinutes) !== Number(p.ltfMinutes) ||
+          (cov.rulesSignature && cov.rulesSignature !== sig)
+        );
+        const histMismatch = tradeHistoryCache.some((t) =>
+          t.pairId === p.id && !t.fromCsv && (
+            Number(t.htfMinutes) !== Number(p.htfMinutes) ||
+            Number(t.ltfMinutes) !== Number(p.ltfMinutes) ||
+            (t.rulesSignature && t.rulesSignature !== sig)
+          )
+        );
         return covMismatch || histMismatch;
       });
       if (hasStaleTfCache) {
         const cfgById = new Map(cfgPairs.map((p) => [p.id, p]));
         tradeHistoryCache = tradeHistoryCache.filter((t) => {
+          if (t.fromCsv) return true;
           const p = cfgById.get(t.pairId);
-          return !p || (Number(t.htfMinutes) === Number(p.htfMinutes) && Number(t.ltfMinutes) === Number(p.ltfMinutes));
+          return !p || (
+            Number(t.htfMinutes) === Number(p.htfMinutes) &&
+            Number(t.ltfMinutes) === Number(p.ltfMinutes) &&
+            (!t.rulesSignature || t.rulesSignature === sigById.get(p.id))
+          );
         });
         backfillCoverageCache = backfillCoverageCache.filter((c) => {
           const p = cfgById.get(c.pairId);
-          return !p || (Number(c.htfMinutes) === Number(p.htfMinutes) && Number(c.ltfMinutes) === Number(p.ltfMinutes));
+          return !p || (
+            Number(c.htfMinutes) === Number(p.htfMinutes) &&
+            Number(c.ltfMinutes) === Number(p.ltfMinutes) &&
+            (!c.rulesSignature || c.rulesSignature === sigById.get(c.id))
+          );
         });
       }
       renderCalendar();
-      if (canEdit && (!localStorage.getItem('sweeppulse_autobackfill_v10') || hasStaleTfCache)) {
-        localStorage.setItem('sweeppulse_autobackfill_v10', '1');
+      if (canEdit && (!localStorage.getItem('sweeppulse_autobackfill_v11') || hasStaleTfCache)) {
+        localStorage.setItem('sweeppulse_autobackfill_v11', '1');
         backfillPastTrades({ silent: true });
-      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v10s')) {
-        sessionStorage.setItem('sweeppulse_autobackfill_v10s', '1');
+      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v11s')) {
+        sessionStorage.setItem('sweeppulse_autobackfill_v11s', '1');
         backfillPastTrades({ silent: true });
       }
 
@@ -2242,6 +2304,10 @@
       }
       currentConfig = data.config;
       saveConfigLocal({ ...currentConfig, savedByUser: true });
+      if (Array.isArray(data.backfillCoverage)) {
+        backfillCoverageCache = data.backfillCoverage;
+        try { localStorage.setItem(LS_COVERAGE_KEY, JSON.stringify(backfillCoverageCache)); } catch {}
+      }
       if (Array.isArray(data.tradeHistory)) syncTradeHistory(data.tradeHistory);
       updateCronAndEnvDisplay(currentConfig);
       updateMonitorCardHeaders(currentConfig);
@@ -2251,6 +2317,9 @@
       const msg = 'All 4 independent pair settings saved! Copy the .env block in the 24/7 tab into Render -> Environment to keep them permanently.';
       showToast(msg, 'success');
       showInlineStatus(msg, 'success');
+      if (data.rulesChanged) {
+        backfillPastTrades({ silent: true });
+      }
       return true;
     }
 
@@ -2289,7 +2358,10 @@
       const current = readConfigForm();
       const resetCfg = {
         ...current,
-        pairConfigs: DEFAULT_PAIR_PRESETS_UI.map((p) => ({ ...p })),
+        pairConfigs: DEFAULT_PAIR_PRESETS_UI.map((p, idx) => ({
+          ...p,
+          riskUsd: current.pairConfigs?.[idx]?.riskUsd ?? p.riskUsd,
+        })),
       };
       fillConfigForm(resetCfg);
       await saveConfig();
