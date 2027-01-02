@@ -54,10 +54,45 @@ function pairRulesSignature(p = {}) {
   ].join('|');
 }
 
+const CURRENT_RULE_PRESET_VERSION = 2;
+
+const PINE_PARITY_RULES = {
+  htfPivotLen: 2,
+  htfPoolSize: 6,
+  ltfPivotLen: 6,
+  maxChochWaitBars: 30,
+  maxEntryWaitBars: 45,
+  minSlAtrMult: 1.0,
+  beTriggerR: 1.5,
+  targetRR: 10.0,
+  allowLongs: true,
+  allowShorts: true,
+  singleActiveSetup: true,
+  requireSweepCandleClose: true,
+};
+
 function isLegacy3xRuleSet(p = {}) {
   const maxC = Number(p.maxChochWaitBars);
   const maxE = Number(p.maxEntryWaitBars);
-  return maxE === 135 || (maxC === 90 && maxE >= 90);
+  return maxE === 135 || maxE === 120 || (maxC === 90 && maxE >= 90);
+}
+
+function healLegacyPairConfig(rawPair = {}, idx = 0) {
+  const preset = DEFAULT_PAIR_PRESETS[idx] || DEFAULT_PAIR_PRESETS[0];
+  const symClean = String(rawPair.symbol || preset.symbol).trim().toUpperCase().replace(/^[A-Z0-9_]+:/, '');
+  const canonicalBySym = {
+    XAUUSD: { htfMinutes: 5, ltfMinutes: 1 },
+    XAGUSD: { htfMinutes: 15, ltfMinutes: 1 },
+    NAS100: { htfMinutes: 3, ltfMinutes: 1 },
+    BTCUSD: { htfMinutes: 60, ltfMinutes: 30 },
+  };
+  const tfOverride = canonicalBySym[symClean] || null;
+  return {
+    ...rawPair,
+    ...(tfOverride || {}),
+    ...PINE_PARITY_RULES,
+    rulePresetVersion: CURRENT_RULE_PRESET_VERSION,
+  };
 }
 
 function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
@@ -92,6 +127,7 @@ function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
     targetRR: Math.max(0.5, Math.min(50, Number(incoming.targetRR ?? fallback.targetRR ?? preset.targetRR))),
     riskUsd: Math.max(0, Number(incoming.riskUsd ?? fallback.riskUsd ?? preset.riskUsd ?? 100)),
     pointValue: Math.max(0.01, Number(incoming.pointValue ?? fallback.pointValue ?? preset.pointValue ?? inst.defaultPointValue ?? 100)),
+    rulePresetVersion: Number(incoming.rulePresetVersion ?? fallback.rulePresetVersion ?? 0),
   };
 }
 
@@ -101,6 +137,7 @@ function buildEnvConfig() {
     .map((s) => s.trim().toUpperCase())
     .filter(Boolean);
   const baseSyms = rawSyms.length ? rawSyms : ['XAUUSD', 'XAGUSD', 'NAS100', 'BTCUSD'];
+  const hasV2EnvPreset = Number(process.env.ENV_RULE_PRESET_VERSION || 0) >= CURRENT_RULE_PRESET_VERSION;
 
   const base = {
     cronToken: (process.env.SCAN_SECRET || '').trim(),
@@ -108,18 +145,18 @@ function buildEnvConfig() {
     symbols: baseSyms,
     htfMinutes: Math.max(1, Math.min(240, Number(process.env.HTF_MINUTES || 5))),
     ltfMinutes: Math.max(1, Math.min(60, Number(process.env.LTF_MINUTES || 1))),
-    htfPivotLen: Number(process.env.HTF_PIVOT_LEN || 2),
-    htfPoolSize: Number(process.env.HTF_POOL_SIZE || 6),
-    ltfPivotLen: Number(process.env.LTF_PIVOT_LEN || 6),
-    maxChochWaitBars: Number(process.env.MAX_CHOCH_WAIT_BARS || 30),
-    maxEntryWaitBars: Number(process.env.MAX_ENTRY_WAIT_BARS || 45),
-    allowLongs: parseBool(process.env.ALLOW_LONGS, true),
-    allowShorts: parseBool(process.env.ALLOW_SHORTS, true),
-    singleActiveSetup: parseBool(process.env.SINGLE_ACTIVE_SETUP, true),
-    requireSweepCandleClose: parseBool(process.env.REQUIRE_SWEEP_CANDLE_CLOSE, true),
-    minSlAtrMult: Number(process.env.MIN_SL_ATR_MULT ?? 1.0),
-    beTriggerR: Number(process.env.BE_TRIGGER_R ?? 1.5),
-    targetRR: Number(process.env.TARGET_RR || 10.0),
+    htfPivotLen: hasV2EnvPreset ? Number(process.env.HTF_PIVOT_LEN || 2) : 2,
+    htfPoolSize: hasV2EnvPreset ? Number(process.env.HTF_POOL_SIZE || 6) : 6,
+    ltfPivotLen: hasV2EnvPreset ? Number(process.env.LTF_PIVOT_LEN || 6) : 6,
+    maxChochWaitBars: hasV2EnvPreset ? Number(process.env.MAX_CHOCH_WAIT_BARS || 30) : 30,
+    maxEntryWaitBars: hasV2EnvPreset ? Number(process.env.MAX_ENTRY_WAIT_BARS || 45) : 45,
+    allowLongs: hasV2EnvPreset ? parseBool(process.env.ALLOW_LONGS, true) : true,
+    allowShorts: hasV2EnvPreset ? parseBool(process.env.ALLOW_SHORTS, true) : true,
+    singleActiveSetup: hasV2EnvPreset ? parseBool(process.env.SINGLE_ACTIVE_SETUP, true) : true,
+    requireSweepCandleClose: hasV2EnvPreset ? parseBool(process.env.REQUIRE_SWEEP_CANDLE_CLOSE, true) : true,
+    minSlAtrMult: hasV2EnvPreset ? Number(process.env.MIN_SL_ATR_MULT ?? 1.0) : 1.0,
+    beTriggerR: hasV2EnvPreset ? Number(process.env.BE_TRIGGER_R ?? 1.5) : 1.5,
+    targetRR: hasV2EnvPreset ? Number(process.env.TARGET_RR || 10.0) : 10.0,
     twelveDataApiKey: (process.env.TWELVE_DATA_API_KEY || '').trim(),
     riskUsd: Number(process.env.RISK_USD || 100),
     xauContractValue: Number(process.env.XAU_CONTRACT_VALUE || 100),
@@ -143,12 +180,6 @@ function buildEnvConfig() {
     },
   };
 
-  if (isLegacy3xRuleSet(base)) {
-    base.maxChochWaitBars = 30;
-    base.maxEntryWaitBars = 45;
-    if (base.minSlAtrMult < 1.0) base.minSlAtrMult = 1.0;
-  }
-
   let envPairs = null;
   if (process.env.PAIRS_JSON) {
     try {
@@ -159,30 +190,9 @@ function buildEnvConfig() {
 
   const pairConfigs = DEFAULT_PAIR_PRESETS.map((preset, idx) => {
     if (envPairs?.[idx]) {
-      const envPair = { ...envPairs[idx] };
-      if (
-        String(envPair.symbol || '').trim().toUpperCase().replace(/^[A-Z0-9_]+:/, '') === 'NAS100' &&
-        Number(envPair.htfMinutes) === 15 &&
-        [1, 3].includes(Number(envPair.ltfMinutes || 1))
-      ) {
-        envPair.htfMinutes = 3;
-        envPair.ltfMinutes = 1;
-      }
-      if (
-        String(envPair.symbol || '').trim().toUpperCase().replace(/^[A-Z0-9_]+:/, '') === 'XAGUSD' &&
-        (Number(envPair.htfMinutes) !== 15 || Number(envPair.ltfMinutes) !== 1)
-      ) {
-        envPair.htfMinutes = 15;
-        envPair.ltfMinutes = 1;
-      }
-      if (isLegacy3xRuleSet(envPair)) {
-        envPair.htfPivotLen = 2;
-        envPair.htfPoolSize = 6;
-        envPair.ltfPivotLen = 6;
-        envPair.maxChochWaitBars = 30;
-        envPair.maxEntryWaitBars = 45;
-        envPair.minSlAtrMult = 1.0;
-        envPair.beTriggerR = 1.5;
+      let envPair = { ...envPairs[idx] };
+      if (Number(envPair.rulePresetVersion || 0) < CURRENT_RULE_PRESET_VERSION) {
+        envPair = healLegacyPairConfig(envPair, idx);
       }
       if (
         idx === 3 &&
@@ -194,7 +204,7 @@ function buildEnvConfig() {
       ) {
         envPair.riskUsd = base.riskUsd;
       }
-      return sanitizePairConfig(envPair, { ...base, ...preset }, idx);
+      return sanitizePairConfig(envPair, { ...base, ...preset, rulePresetVersion: CURRENT_RULE_PRESET_VERSION }, idx);
     }
     const sym = baseSyms[idx] || preset.symbol;
     const isLegacy2SymEnv = !envPairs && process.env.SYMBOLS && rawSyms.length <= 2 && idx >= 2;
@@ -206,12 +216,13 @@ function buildEnvConfig() {
         id: preset.id,
         enabled: isLegacy2SymEnv ? false : true,
         symbol: sym,
-        htfMinutes: idx === 0 && process.env.HTF_MINUTES ? base.htfMinutes : preset.htfMinutes,
-        ltfMinutes: idx === 0 && process.env.LTF_MINUTES ? base.ltfMinutes : preset.ltfMinutes,
-        targetRR: process.env.TARGET_RR ? base.targetRR : preset.targetRR,
+        htfMinutes: idx === 0 && hasV2EnvPreset && process.env.HTF_MINUTES ? base.htfMinutes : preset.htfMinutes,
+        ltfMinutes: idx === 0 && hasV2EnvPreset && process.env.LTF_MINUTES ? base.ltfMinutes : preset.ltfMinutes,
+        targetRR: hasV2EnvPreset && process.env.TARGET_RR ? base.targetRR : preset.targetRR,
         pointValue: defaultPv,
+        rulePresetVersion: CURRENT_RULE_PRESET_VERSION,
       },
-      { ...base, ...preset },
+      { ...base, ...preset, rulePresetVersion: CURRENT_RULE_PRESET_VERSION },
       idx
     );
   });
@@ -340,60 +351,29 @@ function loadStore() {
     lastBackfillCoverage = lastBackfillCoverage.filter((c) => !isStaleSilver(c));
   }
 
-  if (!saved.xauPineParityMigratedV1) {
-    const xauPineDefaults = {
-      htfMinutes: 5,
-      ltfMinutes: 1,
-      htfPivotLen: 2,
-      htfPoolSize: 6,
-      ltfPivotLen: 6,
-      maxChochWaitBars: 30,
-      maxEntryWaitBars: 45,
-      minSlAtrMult: 1.0,
-      beTriggerR: 1.5,
-      targetRR: 10.0,
-      allowLongs: true,
-      allowShorts: true,
-      singleActiveSetup: true,
-      requireSweepCandleClose: true,
-    };
-    const xauSignature = pairRulesSignature({ symbol: 'XAUUSD', ...xauPineDefaults });
-    const resetPairIds = new Set();
+  if (!saved.pineParityAllPairsV2) {
     for (let i = 0; i < pairConfigs.length; i++) {
       const p = pairConfigs[i];
       if (!p) continue;
-      if (p.symbol === 'XAUUSD' && pairRulesSignature(p) !== xauSignature) {
-        pairConfigs[i] = sanitizePairConfig({ ...p, ...xauPineDefaults }, p, i);
-        delete scannerStates[p.id];
-        resetPairIds.add(p.id);
-      } else if (isLegacy3xRuleSet(p)) {
-        pairConfigs[i] = sanitizePairConfig({
-          ...p,
-          htfPivotLen: 2,
-          htfPoolSize: 6,
-          ltfPivotLen: 6,
-          maxChochWaitBars: 30,
-          maxEntryWaitBars: 45,
-          minSlAtrMult: 1.0,
-          beTriggerR: 1.5,
-        }, p, i);
-        delete scannerStates[p.id];
-        resetPairIds.add(p.id);
+      if (Number(p.rulePresetVersion || 0) < CURRENT_RULE_PRESET_VERSION) {
+        const healed = sanitizePairConfig(healLegacyPairConfig(p, i), p, i);
+        if (pairRulesSignature(healed) !== pairRulesSignature(p)) {
+          delete scannerStates[p.id];
+        }
+        pairConfigs[i] = healed;
       }
     }
-    const cleanPairMap = new Map(pairConfigs.map((p) => [p.id, pairRulesSignature(p)]));
+    const cleanSigMap = new Map(pairConfigs.map((p) => [p.id, pairRulesSignature(p)]));
     tradeHistory = tradeHistory.filter((t) => {
       if (t.fromCsv) return true;
-      if (resetPairIds.has(t.pairId) || t.symbol === 'XAUUSD' || t.pairId === 'pair1') {
-        return t.rulesSignature && t.rulesSignature === cleanPairMap.get(t.pairId);
-      }
-      return true;
+      const expectedSig = cleanSigMap.get(t.pairId);
+      if (!expectedSig) return true;
+      return Boolean(t.rulesSignature && t.rulesSignature === expectedSig);
     });
     lastBackfillCoverage = lastBackfillCoverage.filter((c) => {
-      if (resetPairIds.has(c.pairId) || c.symbol === 'XAUUSD' || c.pairId === 'pair1') {
-        return c.rulesSignature && c.rulesSignature === cleanPairMap.get(c.pairId);
-      }
-      return true;
+      const expectedSig = cleanSigMap.get(c.pairId);
+      if (!expectedSig) return true;
+      return Boolean(c.rulesSignature && c.rulesSignature === expectedSig);
     });
   }
 
@@ -412,6 +392,7 @@ function loadStore() {
     nas3m1mMigratedV3: true,
     silver15m1mMigratedV1: true,
     xauPineParityMigratedV1: true,
+    pineParityAllPairsV2: true,
     btcRiskAlignedV1: true,
     htfPivotTieMigratedV1: true,
     lastCronScanAt: saved.lastCronScanAt || null,
@@ -612,8 +593,10 @@ async function runScanCycle() {
       updatedAt: nowIso,
     };
 
-    for (const ct of closedTrades) {
-      appendClosedTradeToHistory(pair, ct, nowIso);
+    if (prevState && prevState.lastProcessedBarTime > 0) {
+      for (const ct of closedTrades) {
+        appendClosedTradeToHistory(pair, ct, nowIso);
+      }
     }
 
     for (const ev of events) {
@@ -999,6 +982,7 @@ app.post('/api/config', (req, res) => {
   for (let i = 0; i < pairConfigs.length; i++) {
     const oldP = prevPairs[i];
     const newP = pairConfigs[i];
+    newP.rulePresetVersion = CURRENT_RULE_PRESET_VERSION;
     if (oldP && pairRulesSignature(oldP) !== pairRulesSignature(newP)) {
       delete store.scannerStates[newP.id];
       changedRulePairIds.add(newP.id);

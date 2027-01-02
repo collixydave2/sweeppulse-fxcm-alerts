@@ -874,10 +874,10 @@
     ];
 
     const DEFAULT_PAIR_PRESETS_UI = [
-      { id: 'pair1', enabled: true, symbol: 'XAUUSD', htfMinutes: 5,  ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
-      { id: 'pair2', enabled: true, symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
-      { id: 'pair3', enabled: true, symbol: 'NAS100', htfMinutes: 3,  ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 10,  allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
-      { id: 'pair4', enabled: true, symbol: 'BTCUSD', htfMinutes: 60, ltfMinutes: 30, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 1,   allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true },
+      { id: 'pair1', enabled: true, symbol: 'XAUUSD', htfMinutes: 5,  ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true, rulePresetVersion: 2 },
+      { id: 'pair2', enabled: true, symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 100, allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true, rulePresetVersion: 2 },
+      { id: 'pair3', enabled: true, symbol: 'NAS100', htfMinutes: 3,  ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 10,  allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true, rulePresetVersion: 2 },
+      { id: 'pair4', enabled: true, symbol: 'BTCUSD', htfMinutes: 60, ltfMinutes: 30, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, maxChochWaitBars: 30, maxEntryWaitBars: 45, minSlAtrMult: 1.0, beTriggerR: 1.5, targetRR: 10.0, riskUsd: 100, pointValue: 1,   allowLongs: true, allowShorts: true, singleActiveSetup: true, requireSweepCandleClose: true, rulePresetVersion: 2 },
     ];
 
     function renderPairRuleCards() {
@@ -1076,7 +1076,7 @@
         if ([cfg.cronToken, ch.telegramBotToken, ch.discordWebhookUrl, ch.resendApiKey, ch.smtpPass].includes('********')) {
           return;
         }
-        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify({ ...cfg, schemaVersion: 8 }));
+        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify({ ...cfg, schemaVersion: 9 }));
       } catch {}
     }
 
@@ -1085,36 +1085,35 @@
         const raw = localStorage.getItem(LS_CONFIG_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed && (parsed.schemaVersion || 0) < 8 && Array.isArray(parsed.pairConfigs)) {
-          parsed.pairConfigs = parsed.pairConfigs.map((p) => {
+        if (parsed && (parsed.schemaVersion || 0) < 9 && Array.isArray(parsed.pairConfigs)) {
+          const canonicalBySym = {
+            XAUUSD: { htfMinutes: 5, ltfMinutes: 1 },
+            XAGUSD: { htfMinutes: 15, ltfMinutes: 1 },
+            NAS100: { htfMinutes: 3, ltfMinutes: 1 },
+            BTCUSD: { htfMinutes: 60, ltfMinutes: 30 },
+          };
+          parsed.pairConfigs = parsed.pairConfigs.map((p, idx) => {
             if (!p) return p;
-            let next = { ...p };
-            const sym = String(next.symbol || '').toUpperCase();
-            if (sym.includes('NAS100') && Number(next.htfMinutes) === 15 && [1, 3].includes(Number(next.ltfMinutes || 1))) {
-              next = { ...next, htfMinutes: 3, ltfMinutes: 1 };
-            }
-            if (sym.includes('XAGUSD') && (Number(next.htfMinutes) !== 15 || Number(next.ltfMinutes) !== 1)) {
-              next = { ...next, htfMinutes: 15, ltfMinutes: 1 };
-            }
-            const is3x = Number(next.maxEntryWaitBars) === 135 || (Number(next.maxChochWaitBars) === 90 && Number(next.maxEntryWaitBars) >= 90);
-            if (is3x || sym === 'XAUUSD' || sym === 'FX:XAUUSD') {
-              next = {
-                ...next,
-                htfMinutes: sym.includes('XAU') ? 5 : next.htfMinutes,
-                ltfMinutes: sym.includes('XAU') ? 1 : next.ltfMinutes,
-                htfPivotLen: 2,
-                htfPoolSize: 6,
-                ltfPivotLen: 6,
-                maxChochWaitBars: 30,
-                maxEntryWaitBars: 45,
-                minSlAtrMult: 1.0,
-                beTriggerR: 1.5,
-                targetRR: sym.includes('XAU') ? 10.0 : next.targetRR,
-                singleActiveSetup: true,
-                requireSweepCandleClose: true,
-              };
-            }
-            return next;
+            if (Number(p.rulePresetVersion || 0) >= 2) return p;
+            const cleanSym = String(p.symbol || '').trim().toUpperCase().replace(/^[A-Z0-9_]+:/, '');
+            const tfOverride = canonicalBySym[cleanSym] || {};
+            return {
+              ...p,
+              ...tfOverride,
+              htfPivotLen: 2,
+              htfPoolSize: 6,
+              ltfPivotLen: 6,
+              maxChochWaitBars: 30,
+              maxEntryWaitBars: 45,
+              minSlAtrMult: 1.0,
+              beTriggerR: 1.5,
+              targetRR: 10.0,
+              allowLongs: true,
+              allowShorts: true,
+              singleActiveSetup: true,
+              requireSweepCandleClose: true,
+              rulePresetVersion: 2,
+            };
           });
         }
         return parsed;
@@ -1190,12 +1189,13 @@
         box.textContent = `${window.location.origin}/api/scan?token=<YOUR_SCAN_SECRET>`;
       }
 
-      const pairs = normalizePairListFromConfig(cfg);
+      const pairs = normalizePairListFromConfig(cfg).map((p) => ({ ...p, rulePresetVersion: 2 }));
       const p1 = pairs[0];
       const ch = cfg?.channels || {};
       const lines = [
         `SCAN_SECRET=${cfg?.cronToken || 'replace-with-random-secret'}`,
         `SCANNER_ENABLED=${cfg?.enabled !== false}`,
+        `ENV_RULE_PRESET_VERSION=2`,
         `SYMBOLS=${pairs.filter((p) => p.enabled !== false).map((p) => p.symbol).join(',') || 'XAUUSD'}`,
         `HTF_MINUTES=${p1.htfMinutes ?? 5}`,
         `LTF_MINUTES=${p1.ltfMinutes ?? 1}`,
@@ -1309,6 +1309,7 @@
           allowShorts: document.getElementById(`p${idx}_allowShorts`).checked,
           singleActiveSetup: document.getElementById(`p${idx}_singleSetup`).checked,
           requireSweepCandleClose: document.getElementById(`p${idx}_sweepClose`).checked,
+          rulePresetVersion: 2,
         };
       });
 
@@ -1484,8 +1485,8 @@
     // =========================================================================
     // TRADE CALENDAR HISTORY (BE / TP / SL)
     // =========================================================================
-    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v9';
-    const LS_COVERAGE_KEY = 'sweeppulse_backfill_cov_v8';
+    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v10';
+    const LS_COVERAGE_KEY = 'sweeppulse_backfill_cov_v9';
     let tradeHistoryCache = [];
     let backfillCoverageCache = [];
     {
@@ -1548,9 +1549,9 @@
     let calUserNavigated = false;
     let calAutoJumpedOnce = false;
 
-    function syncTradeHistory(serverTrades = []) {
+    function syncTradeHistory(serverTrades = [], { replace = false } = {}) {
       const serverList = Array.isArray(serverTrades) ? serverTrades : [];
-      const sourceList = serverList.length > 0 ? serverList : tradeHistoryCache;
+      const sourceList = (replace || serverList.length > 0) ? serverList : tradeHistoryCache;
       const byKey = new Map();
       for (const t of sourceList) {
         if (!t || !['TP', 'BE', 'SL'].includes(t.outcome)) continue;
@@ -2103,7 +2104,7 @@
           return;
         }
         syncCoverageCache(data.coverage || []);
-        syncTradeHistory(data.tradeHistory || []);
+        syncTradeHistory(data.tradeHistory || [], { replace: true });
         renderCalendar();
         if (!silent) {
           showToast(`Synced ${data.added} new past trades (${data.total} total closed trades in calendar).`, 'success');
@@ -2157,7 +2158,7 @@
         for (const [k, v] of Object.entries(localCfg.channels || {})) {
           if (!mergedChannels[k] && v !== undefined && v !== '') mergedChannels[k] = v;
         }
-        const useLocalPairs = Array.isArray(localCfg.pairConfigs) && localCfg.pairConfigs.length >= 4 && (localCfg.schemaVersion || 0) >= 8;
+        const useLocalPairs = Array.isArray(localCfg.pairConfigs) && localCfg.pairConfigs.length >= 4 && (localCfg.schemaVersion || 0) >= 9;
         const mergedRestore = {
           ...data.config,
           ...(useLocalPairs ? localCfg : {}),
@@ -2228,16 +2229,16 @@
           return !p || (
             Number(c.htfMinutes) === Number(p.htfMinutes) &&
             Number(c.ltfMinutes) === Number(p.ltfMinutes) &&
-            (!c.rulesSignature || c.rulesSignature === sigById.get(c.id))
+            (!c.rulesSignature || c.rulesSignature === sigById.get(c.pairId))
           );
         });
       }
       renderCalendar();
-      if (canEdit && (!localStorage.getItem('sweeppulse_autobackfill_v11') || hasStaleTfCache)) {
-        localStorage.setItem('sweeppulse_autobackfill_v11', '1');
+      if (canEdit && (!localStorage.getItem('sweeppulse_autobackfill_v12') || hasStaleTfCache)) {
+        localStorage.setItem('sweeppulse_autobackfill_v12', '1');
         backfillPastTrades({ silent: true });
-      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v11s')) {
-        sessionStorage.setItem('sweeppulse_autobackfill_v11s', '1');
+      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v12s')) {
+        sessionStorage.setItem('sweeppulse_autobackfill_v12s', '1');
         backfillPastTrades({ silent: true });
       }
 
@@ -2308,7 +2309,7 @@
         backfillCoverageCache = data.backfillCoverage;
         try { localStorage.setItem(LS_COVERAGE_KEY, JSON.stringify(backfillCoverageCache)); } catch {}
       }
-      if (Array.isArray(data.tradeHistory)) syncTradeHistory(data.tradeHistory);
+      if (Array.isArray(data.tradeHistory)) syncTradeHistory(data.tradeHistory, { replace: true });
       updateCronAndEnvDisplay(currentConfig);
       updateMonitorCardHeaders(currentConfig);
       renderCalendar();
