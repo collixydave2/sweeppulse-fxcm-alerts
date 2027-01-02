@@ -1636,7 +1636,6 @@
     let calMonth = nowCal.getMonth(); // 0-indexed
     let calSelectedDate = toLocalDateKey(nowCal);
     let calUserNavigated = false;
-    let calAutoJumpedOnce = false;
 
     function syncTradeHistory(serverTrades = [], { replace = false } = {}) {
       const serverList = Array.isArray(serverTrades) ? serverTrades : [];
@@ -1872,15 +1871,6 @@
       const filterVal = filterEl?.value || 'ALL';
       const filtered = tradeHistoryCache.filter((t) => filterVal === 'ALL' || t.pairId === filterVal);
 
-      if (!calUserNavigated && !calAutoJumpedOnce && filtered.length > 0) {
-        const curPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-`;
-        const hasInCurrentMonth = filtered.some((t) => toLocalDateKey(t.filledAt || t.closedAt).startsWith(curPrefix));
-        if (!hasInCurrentMonth) {
-          calAutoJumpedOnce = true;
-          jumpToLatestTradeForFilter(filterVal);
-        }
-      }
-
       monthLabelEl.textContent = new Date(calYear, calMonth, 1).toLocaleDateString(undefined, {
         month: 'long',
         year: 'numeric',
@@ -2108,13 +2098,7 @@
         showToast('No closed trades in calendar yet — click Sync Past Trades first.', 'info');
       }
     });
-    document.getElementById('calPairFilter')?.addEventListener('change', (e) => {
-      const val = e.target.value;
-      const prefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-`;
-      const hasInMonth = tradeHistoryCache.some(
-        (t) => (val === 'ALL' || t.pairId === val) && toLocalDateKey(t.filledAt || t.closedAt).startsWith(prefix)
-      );
-      if (!hasInMonth) jumpToLatestTradeForFilter(val);
+    document.getElementById('calPairFilter')?.addEventListener('change', () => {
       renderCalendar();
     });
 
