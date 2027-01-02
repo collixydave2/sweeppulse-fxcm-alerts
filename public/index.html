@@ -1440,8 +1440,8 @@
     // =========================================================================
     // TRADE CALENDAR HISTORY (BE / TP / SL)
     // =========================================================================
-    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v6';
-    const LS_COVERAGE_KEY = 'sweeppulse_backfill_cov_v5';
+    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v7';
+    const LS_COVERAGE_KEY = 'sweeppulse_backfill_cov_v6';
     let tradeHistoryCache = [];
     let backfillCoverageCache = [];
     {
@@ -2168,11 +2168,11 @@
         });
       }
       renderCalendar();
-      if (canEdit && (!localStorage.getItem('sweeppulse_autobackfill_v8') || hasStaleTfCache)) {
-        localStorage.setItem('sweeppulse_autobackfill_v8', '1');
+      if (canEdit && (!localStorage.getItem('sweeppulse_autobackfill_v9') || hasStaleTfCache)) {
+        localStorage.setItem('sweeppulse_autobackfill_v9', '1');
         backfillPastTrades({ silent: true });
-      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v8s')) {
-        sessionStorage.setItem('sweeppulse_autobackfill_v8s', '1');
+      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v9s')) {
+        sessionStorage.setItem('sweeppulse_autobackfill_v9s', '1');
         backfillPastTrades({ silent: true });
       }
 

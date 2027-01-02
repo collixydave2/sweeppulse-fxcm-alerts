@@ -679,4 +679,37 @@ console.log('16. Testing public/index.html inline <script> syntax...');
   }
 }
 
+// ---------------------------------------------------------------------------
+// 17. HTF equal-low / equal-high left-tie parity with TradingView ta.pivothigh/ta.pivotlow
+// ---------------------------------------------------------------------------
+console.log('17. Testing HTF equal-low left-tie pivot detection...');
+{
+  const ht = 1700000000;
+  // Double bottom low=100 at bar 1 and bar 2 (pivotLen=2 -> bar 2 has left equal tie at bar 1, strictly lower than bars 3,4)
+  const doubleBottomHtf = makeBars(ht, 180, [
+    [104, 105, 102, 103],
+    [103, 104, 100, 101], // left tie low = 100
+    [101, 103, 100, 102], // rightmost equal low = 100 (confirmed at bar 4)
+    [102, 104, 101, 103],
+    [103, 105, 102, 104], // confirms pivot low 100
+    [100.5, 104, 98, 102], // sweeps 100 with low=98, closes inside with green body (>= open)
+    [102, 104, 101, 103],
+  ]);
+  const ltfStub = makeBars(ht, 60, Array.from({ length: 20 }, (_, i) => {
+    if (i === 17) return [101, 103.5, 100.5, 102.5];
+    if (i === 18) return [102.5, 103.2, 101, 103]; // time = ht + 1080 (sweep confirmTime)
+    return [102, 103, 101, 102.2];
+  }));
+  const resTie = evaluateSetup({
+    symbol: 'NAS100',
+    bars1m: ltfStub,
+    bars5m: doubleBottomHtf.slice(0, 6),
+    prevState: null,
+    settings: { htfMinutes: 3, ltfMinutes: 1, htfPivotLen: 2, ltfPivotLen: 1 },
+    nowSec: ht + 7 * 180,
+  });
+  assert.equal(resTie.nextState.bullWaitChoch, true, 'Rightmost equal-low HTF pivot should arm bullish sweep like Pine ta.pivotlow');
+  assert.equal(resTie.nextState.bullSweptLvl, 100, 'Swept level should match equal-low pivot 100');
+}
+
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');

@@ -262,6 +262,16 @@ function loadStore() {
     }
   }
 
+  if (!saved.htfPivotTieMigratedV1) {
+    for (const p of pairConfigs) {
+      if (p?.symbol === 'NAS100') {
+        delete scannerStates[p.id];
+      }
+    }
+    tradeHistory = tradeHistory.filter((t) => t.fromCsv || (t.symbol !== 'NAS100' && t.pairId !== 'pair3'));
+    lastBackfillCoverage = lastBackfillCoverage.filter((c) => c.symbol !== 'NAS100' && c.pairId !== 'pair3');
+  }
+
   const pairMap = new Map(pairConfigs.map((p) => [p.id, p]));
   tradeHistory = tradeHistory.map((t) => {
     const p = pairMap.get(t.pairId);
@@ -276,6 +286,7 @@ function loadStore() {
     hasRuntimeSave: Boolean(saved.hasRuntimeSave),
     nas3m1mMigratedV3: true,
     btcRiskAlignedV1: true,
+    htfPivotTieMigratedV1: true,
     lastCronScanAt: saved.lastCronScanAt || null,
     scannerStates,
     alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
