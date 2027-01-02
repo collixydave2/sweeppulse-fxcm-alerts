@@ -1056,7 +1056,7 @@
         if ([cfg.cronToken, ch.telegramBotToken, ch.discordWebhookUrl, ch.resendApiKey, ch.smtpPass].includes('********')) {
           return;
         }
-        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify({ ...cfg, schemaVersion: 6 }));
+        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify({ ...cfg, schemaVersion: 7 }));
       } catch {}
     }
 
@@ -1065,10 +1065,13 @@
         const raw = localStorage.getItem(LS_CONFIG_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed && (parsed.schemaVersion || 0) < 6 && Array.isArray(parsed.pairConfigs)) {
+        if (parsed && (parsed.schemaVersion || 0) < 7 && Array.isArray(parsed.pairConfigs)) {
           parsed.pairConfigs = parsed.pairConfigs.map((p) => {
             if (p && String(p.symbol || '').toUpperCase().includes('NAS100') && Number(p.htfMinutes) === 15 && [1, 3].includes(Number(p.ltfMinutes || 1))) {
               return { ...p, htfMinutes: 3, ltfMinutes: 1 };
+            }
+            if (p && String(p.symbol || '').toUpperCase().includes('XAGUSD') && (Number(p.htfMinutes) !== 15 || Number(p.ltfMinutes) !== 1)) {
+              return { ...p, htfMinutes: 15, ltfMinutes: 1 };
             }
             return p;
           });
@@ -1440,8 +1443,8 @@
     // =========================================================================
     // TRADE CALENDAR HISTORY (BE / TP / SL)
     // =========================================================================
-    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v7';
-    const LS_COVERAGE_KEY = 'sweeppulse_backfill_cov_v6';
+    const LS_HISTORY_KEY = 'sweeppulse_trade_history_v8';
+    const LS_COVERAGE_KEY = 'sweeppulse_backfill_cov_v7';
     let tradeHistoryCache = [];
     let backfillCoverageCache = [];
     {
@@ -2113,7 +2116,7 @@
         for (const [k, v] of Object.entries(localCfg.channels || {})) {
           if (!mergedChannels[k] && v !== undefined && v !== '') mergedChannels[k] = v;
         }
-        const useLocalPairs = Array.isArray(localCfg.pairConfigs) && localCfg.pairConfigs.length >= 4 && (localCfg.schemaVersion || 0) >= 6;
+        const useLocalPairs = Array.isArray(localCfg.pairConfigs) && localCfg.pairConfigs.length >= 4 && (localCfg.schemaVersion || 0) >= 7;
         const mergedRestore = {
           ...data.config,
           ...(useLocalPairs ? localCfg : {}),
@@ -2168,11 +2171,11 @@
         });
       }
       renderCalendar();
-      if (canEdit && (!localStorage.getItem('sweeppulse_autobackfill_v9') || hasStaleTfCache)) {
-        localStorage.setItem('sweeppulse_autobackfill_v9', '1');
+      if (canEdit && (!localStorage.getItem('sweeppulse_autobackfill_v10') || hasStaleTfCache)) {
+        localStorage.setItem('sweeppulse_autobackfill_v10', '1');
         backfillPastTrades({ silent: true });
-      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v9s')) {
-        sessionStorage.setItem('sweeppulse_autobackfill_v9s', '1');
+      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v10s')) {
+        sessionStorage.setItem('sweeppulse_autobackfill_v10s', '1');
         backfillPastTrades({ silent: true });
       }
 

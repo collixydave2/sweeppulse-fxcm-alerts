@@ -137,6 +137,13 @@ function buildEnvConfig() {
         envPair.ltfMinutes = 1;
       }
       if (
+        String(envPair.symbol || '').trim().toUpperCase().replace(/^[A-Z0-9_]+:/, '') === 'XAGUSD' &&
+        (Number(envPair.htfMinutes) !== 15 || Number(envPair.ltfMinutes) !== 1)
+      ) {
+        envPair.htfMinutes = 15;
+        envPair.ltfMinutes = 1;
+      }
+      if (
         idx === 3 &&
         Number(envPair.riskUsd) === 100 &&
         process.env.RISK_USD &&
@@ -272,6 +279,26 @@ function loadStore() {
     lastBackfillCoverage = lastBackfillCoverage.filter((c) => c.symbol !== 'NAS100' && c.pairId !== 'pair3');
   }
 
+  if (!saved.silver15m1mMigratedV1) {
+    for (let i = 0; i < pairConfigs.length; i++) {
+      const p = pairConfigs[i];
+      if (p?.symbol === 'XAGUSD' && (Number(p.htfMinutes) !== 15 || Number(p.ltfMinutes) !== 1)) {
+        pairConfigs[i] = sanitizePairConfig({ ...p, htfMinutes: 15, ltfMinutes: 1 }, p, i);
+        delete scannerStates[p.id];
+      }
+    }
+    const isStaleSilver = (x) =>
+      (x?.symbol === 'XAGUSD' || x?.pairId === 'pair2') &&
+      (Number(x.htfMinutes) !== 15 || Number(x.ltfMinutes) !== 1);
+    if (tradeHistory.some((t) => !t.fromCsv && isStaleSilver(t))) {
+      for (const p of pairConfigs) {
+        if (p?.symbol === 'XAGUSD') delete scannerStates[p.id];
+      }
+    }
+    tradeHistory = tradeHistory.filter((t) => t.fromCsv || !isStaleSilver(t));
+    lastBackfillCoverage = lastBackfillCoverage.filter((c) => !isStaleSilver(c));
+  }
+
   const pairMap = new Map(pairConfigs.map((p) => [p.id, p]));
   tradeHistory = tradeHistory.map((t) => {
     const p = pairMap.get(t.pairId);
@@ -285,6 +312,7 @@ function loadStore() {
     config,
     hasRuntimeSave: Boolean(saved.hasRuntimeSave),
     nas3m1mMigratedV3: true,
+    silver15m1mMigratedV1: true,
     btcRiskAlignedV1: true,
     htfPivotTieMigratedV1: true,
     lastCronScanAt: saved.lastCronScanAt || null,
