@@ -663,4 +663,20 @@ import { buildPairBarsFromCsv, parseOhlcvCsv, aggregateOhlcvBars } from '../lib/
   assert.equal(hybrid.length, older5m.length + bars1m.length, 'Should not duplicate overlapping timestamps');
 }
 
+// ---------------------------------------------------------------------------
+// 16. UI inline <script> compilation sanity check
+// ---------------------------------------------------------------------------
+console.log('16. Testing public/index.html inline <script> syntax...');
+{
+  const fs = await import('node:fs');
+  const vm = await import('node:vm');
+  const path = await import('node:path');
+  const html = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+  assert.ok(scripts.length >= 1, 'Expected at least one inline <script> in public/index.html');
+  for (let i = 0; i < scripts.length; i++) {
+    new vm.Script(scripts[i][1], { filename: `public/index.html#script-${i}` });
+  }
+}
+
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');

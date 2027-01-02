@@ -31,7 +31,7 @@ const DEFAULT_PAIR_PRESETS = [
   { id: 'pair1', symbol: 'XAUUSD', htfMinutes: 5, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 100 },
   { id: 'pair2', symbol: 'XAGUSD', htfMinutes: 15, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 100 },
   { id: 'pair3', symbol: 'NAS100', htfMinutes: 3, ltfMinutes: 1, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 10 },
-  { id: 'pair4', symbol: 'BTCUSD', htfMinutes: 60, ltfMinutes: 30, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, riskUsd: 100, pointValue: 1, singleActiveSetup: true },
+  { id: 'pair4', symbol: 'BTCUSD', htfMinutes: 60, ltfMinutes: 30, htfPivotLen: 2, htfPoolSize: 6, ltfPivotLen: 6, targetRR: 10.0, pointValue: 1, singleActiveSetup: true },
 ];
 
 function sanitizePairConfig(incoming = {}, fallback = {}, idx = 0) {
@@ -135,6 +135,16 @@ function buildEnvConfig() {
       ) {
         envPair.htfMinutes = 3;
         envPair.ltfMinutes = 1;
+      }
+      if (
+        idx === 3 &&
+        Number(envPair.riskUsd) === 100 &&
+        process.env.RISK_USD &&
+        base.riskUsd > 0 &&
+        base.riskUsd !== 100 &&
+        Number(envPairs[0]?.riskUsd ?? base.riskUsd) === base.riskUsd
+      ) {
+        envPair.riskUsd = base.riskUsd;
       }
       return sanitizePairConfig(envPair, { ...base, ...preset }, idx);
     }
@@ -245,10 +255,27 @@ function loadStore() {
     }
   }
 
+  if (!saved.btcRiskAlignedV1 && pairConfigs[3]?.riskUsd === 100) {
+    const r0 = Number(pairConfigs[0]?.riskUsd || 100);
+    if (r0 > 0 && r0 !== 100 && Number(pairConfigs[1]?.riskUsd) === r0 && Number(pairConfigs[2]?.riskUsd) === r0) {
+      pairConfigs[3] = sanitizePairConfig({ ...pairConfigs[3], riskUsd: r0 }, pairConfigs[3], 3);
+    }
+  }
+
+  const pairMap = new Map(pairConfigs.map((p) => [p.id, p]));
+  tradeHistory = tradeHistory.map((t) => {
+    const p = pairMap.get(t.pairId);
+    if (!p) return t;
+    const riskUsd = Number(p.riskUsd ?? t.riskUsd ?? 100);
+    const pnlUsd = Number((Number(t.rMultiple || 0) * riskUsd).toFixed(2));
+    return { ...t, riskUsd, pnlUsd };
+  });
+
   const store = {
     config,
     hasRuntimeSave: Boolean(saved.hasRuntimeSave),
     nas3m1mMigratedV3: true,
+    btcRiskAlignedV1: true,
     lastCronScanAt: saved.lastCronScanAt || null,
     scannerStates,
     alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
@@ -322,7 +349,7 @@ function computeAlertLotMeta(ev, riskConfig) {
   };
 }
 
-function appendClosedTradeToHistory(pair, ev, nowIso = new Date().toISOString()) {
+function appendClosedTradeToHistory(pair, ev, nowIso = new Date().toISOString(), { fromCsv = false } = {}) {
   if (!ev || (ev.eventType !== 'TP_HIT' && ev.eventType !== 'SL_HIT')) return false;
   const outcome = ev.eventType === 'TP_HIT' ? 'TP' : (ev.isBeStop ? 'BE' : 'SL');
   const rMultiple = outcome === 'TP' ? Number(pair.targetRR || 10) : (outcome === 'BE' ? 0 : -1);
@@ -352,6 +379,7 @@ function appendClosedTradeToHistory(pair, ev, nowIso = new Date().toISOString())
     rMultiple,
     riskUsd,
     pnlUsd,
+    fromCsv: Boolean(fromCsv),
     entry50: ev.entry50,
     stopLoss: ev.sweepExtreme,
     exitPrice: ev.exitPrice ?? ev.currentPrice,
@@ -371,6 +399,18 @@ function finalizeTradeHistoryOrder() {
     (a, b) => new Date(b.filledAt || b.closedAt).getTime() - new Date(a.filledAt || a.closedAt).getTime()
   );
   if (store.tradeHistory.length > 2000) store.tradeHistory.length = 2000;
+}
+
+function recalcHistoryPnlForPairs() {
+  if (!Array.isArray(store.tradeHistory)) return;
+  const pairMap = new Map((store.config?.pairConfigs || []).map((p) => [p.id, p]));
+  store.tradeHistory = store.tradeHistory.map((t) => {
+    const p = pairMap.get(t.pairId);
+    if (!p) return t;
+    const riskUsd = Number(p.riskUsd ?? t.riskUsd ?? 100);
+    const pnlUsd = Number((Number(t.rMultiple || 0) * riskUsd).toFixed(2));
+    return { ...t, riskUsd, pnlUsd };
+  });
 }
 
 async function runScanCycle() {
@@ -599,6 +639,9 @@ app.post('/api/backfill-history', async (req, res) => {
       if (Array.isArray(store.tradeHistory) && earliestEvalSec && latestEvalSec) {
         store.tradeHistory = store.tradeHistory.filter((t) => {
           if (t.pairId !== pair.id) return true;
+          if (!t.fromCsv && (t.symbol !== pair.symbol || Number(t.htfMinutes) !== Number(pair.htfMinutes) || Number(t.ltfMinutes) !== Number(pair.ltfMinutes))) {
+            return false;
+          }
           const ms = Date.parse(t.filledAt || t.closedAt);
           if (!Number.isFinite(ms)) return true;
           const sec = Math.floor(ms / 1000);
@@ -640,6 +683,7 @@ app.post('/api/backfill-history', async (req, res) => {
       });
     }
 
+    recalcHistoryPnlForPairs();
     finalizeTradeHistoryOrder();
     store.lastBackfillCoverage = coverage;
     saveStore(store);
@@ -716,7 +760,7 @@ app.post('/api/import-tv-csv', async (req, res) => {
     const nowIso = new Date().toISOString();
     let pairAdded = 0;
     for (const ct of closedTrades) {
-      if (appendClosedTradeToHistory(pair, ct, nowIso)) {
+      if (appendClosedTradeToHistory(pair, ct, nowIso, { fromCsv: true })) {
         pairAdded += 1;
       }
     }
@@ -862,8 +906,20 @@ app.post('/api/config', (req, res) => {
   };
 
   store.hasRuntimeSave = true;
+  if (Array.isArray(store.tradeHistory)) {
+    const activePairMap = new Map(pairConfigs.map((p) => [p.id, p]));
+    store.tradeHistory = store.tradeHistory.filter((t) => {
+      const p = activePairMap.get(t.pairId);
+      if (!p) return true;
+      if (!t.fromCsv && (t.symbol !== p.symbol || Number(t.htfMinutes) !== Number(p.htfMinutes) || Number(t.ltfMinutes) !== Number(p.ltfMinutes))) {
+        return false;
+      }
+      return true;
+    });
+  }
+  recalcHistoryPnlForPairs();
   saveStore(store);
-  return res.json({ ok: true, config: store.config });
+  return res.json({ ok: true, config: store.config, tradeHistory: store.tradeHistory });
 });
 
 app.post('/api/scan-now', async (req, res) => {
