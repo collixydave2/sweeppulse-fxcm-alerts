@@ -553,6 +553,12 @@ function recalcHistoryPnlForPairs() {
   });
 }
 
+let activeScanPromise = null;
+let lastScanRunAtMs = 0;
+let activeBackfillPromise = null;
+let lastBackfillRunAtMs = 0;
+let historyClearedManually = false;
+
 async function runScanCycle() {
   const config = store.config;
   const activePairs = (Array.isArray(config.pairConfigs) && config.pairConfigs.length
@@ -616,7 +622,9 @@ async function runScanCycle() {
 
     if (prevState && prevState.lastProcessedBarTime > 0) {
       for (const ct of closedTrades) {
-        appendClosedTradeToHistory(pair, ct, nowIso);
+        if (Number(ct.barTime || 0) > Number(prevState.lastProcessedBarTime)) {
+          appendClosedTradeToHistory(pair, ct, nowIso);
+        }
       }
     }
 
@@ -699,7 +707,25 @@ async function runScanCycle() {
 
   finalizeTradeHistoryOrder();
   saveStore(store);
+  lastScanRunAtMs = Date.now();
   return { scannedAt: new Date().toISOString(), results, emittedAlerts };
+}
+
+async function ensureLiveScanSynced({ minIntervalMs = 30000, force = false } = {}) {
+  const activePairs = (Array.isArray(store.config?.pairConfigs) && store.config.pairConfigs.length
+    ? store.config.pairConfigs
+    : buildEnvConfig().pairConfigs
+  ).filter((p) => p.enabled !== false);
+  const allHaveState = activePairs.length > 0 && activePairs.every((p) => Boolean(store.scannerStates?.[p.id]));
+  if (!force && lastScanRunAtMs > 0 && (Date.now() - lastScanRunAtMs) < minIntervalMs && allHaveState) {
+    return { cached: true, scannedAt: store.lastCronScanAt || null, results: [], emittedAlerts: [] };
+  }
+  if (!activeScanPromise) {
+    activeScanPromise = runScanCycle().finally(() => {
+      activeScanPromise = null;
+    });
+  }
+  return activeScanPromise;
 }
 
 app.get(['/api/health', '/health'], (_req, res) => {
@@ -759,17 +785,48 @@ app.post('/api/security/pin', (req, res) => {
   return res.json({ ok: true, requiresPin: true, unlocked: true, pinSource: 'runtime' });
 });
 
-app.post('/api/backfill-history', async (req, res) => {
-  if (!checkDashboardPin(req)) {
-    return res.status(403).json({ error: 'Invalid Dashboard PIN' });
-  }
-  try {
-    const config = store.config;
-    const activePairs = (Array.isArray(config.pairConfigs) && config.pairConfigs.length
-      ? config.pairConfigs
-      : buildEnvConfig().pairConfigs
-    ).filter((p) => p.enabled !== false);
+async function runBackfillHistory({ force = false, minIntervalMs = 120000 } = {}) {
+  const config = store.config;
+  const activePairs = (Array.isArray(config.pairConfigs) && config.pairConfigs.length
+    ? config.pairConfigs
+    : buildEnvConfig().pairConfigs
+  ).filter((p) => p.enabled !== false);
 
+  if (force) {
+    historyClearedManually = false;
+  } else {
+    if (historyClearedManually && (Date.now() - lastBackfillRunAtMs) < minIntervalMs) {
+      return {
+        ok: true,
+        cached: true,
+        added: 0,
+        total: Array.isArray(store.tradeHistory) ? store.tradeHistory.length : 0,
+        coverage: Array.isArray(store.lastBackfillCoverage) ? store.lastBackfillCoverage : [],
+        tradeHistory: Array.isArray(store.tradeHistory) ? store.tradeHistory : [],
+      };
+    }
+    const existingCov = Array.isArray(store.lastBackfillCoverage) ? store.lastBackfillCoverage : [];
+    const allCoveredClean = activePairs.length > 0 && activePairs.every((p) => {
+      const c = existingCov.find((x) => x.pairId === p.id);
+      return c && c.ok && c.rulesSignature === pairRulesSignature(p);
+    });
+    if (allCoveredClean && lastBackfillRunAtMs > 0 && (Date.now() - lastBackfillRunAtMs) < minIntervalMs) {
+      return {
+        ok: true,
+        cached: true,
+        added: 0,
+        total: Array.isArray(store.tradeHistory) ? store.tradeHistory.length : 0,
+        coverage: existingCov,
+        tradeHistory: Array.isArray(store.tradeHistory) ? store.tradeHistory : [],
+      };
+    }
+  }
+
+  if (activeBackfillPromise) {
+    return activeBackfillPromise;
+  }
+
+  activeBackfillPromise = (async () => {
     const nowIso = new Date().toISOString();
     let added = 0;
     const coverage = [];
@@ -878,13 +935,53 @@ app.post('/api/backfill-history', async (req, res) => {
     finalizeTradeHistoryOrder();
     store.lastBackfillCoverage = coverage;
     saveStore(store);
-    return res.json({
+    lastBackfillRunAtMs = Date.now();
+    return {
       ok: true,
+      cached: false,
       added,
       total: store.tradeHistory.length,
       coverage,
       tradeHistory: store.tradeHistory,
+    };
+  })().finally(() => {
+    activeBackfillPromise = null;
+  });
+
+  return activeBackfillPromise;
+}
+
+app.post('/api/auto-sync', async (_req, res) => {
+  try {
+    const liveRes = await ensureLiveScanSynced({ minIntervalMs: 30000, force: false });
+    const backfillRes = await runBackfillHistory({ minIntervalMs: 120000, force: false });
+    const orderedStates = (store.config.pairConfigs || [])
+      .map((p) => store.scannerStates[p.id])
+      .filter(Boolean);
+    return res.json({
+      ok: true,
+      syncedAt: new Date().toISOString(),
+      syncedLive: !liveRes?.cached,
+      syncedBackfill: !backfillRes?.cached,
+      lastCronScanAt: store.lastCronScanAt || null,
+      scannerStates: orderedStates,
+      alerts: store.alerts,
+      tradeHistory: Array.isArray(store.tradeHistory) ? store.tradeHistory : [],
+      backfillCoverage: Array.isArray(store.lastBackfillCoverage) ? store.lastBackfillCoverage : [],
     });
+  } catch (err) {
+    console.error('/api/auto-sync error:', err);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/backfill-history', async (req, res) => {
+  if (!checkDashboardPin(req)) {
+    return res.status(403).json({ error: 'Invalid Dashboard PIN' });
+  }
+  try {
+    const result = await runBackfillHistory({ force: true });
+    return res.json(result);
   } catch (err) {
     console.error('/api/backfill-history error:', err);
     return res.status(500).json({ error: err.message });
@@ -895,6 +992,8 @@ app.delete('/api/trade-history', (req, res) => {
   if (!checkDashboardPin(req)) {
     return res.status(403).json({ error: 'Invalid Dashboard PIN' });
   }
+  historyClearedManually = true;
+  lastBackfillRunAtMs = Date.now();
   store.tradeHistory = [];
   store.lastBackfillCoverage = [];
   saveStore(store);
@@ -1120,6 +1219,11 @@ app.post('/api/config', (req, res) => {
   if (Array.isArray(store.lastBackfillCoverage) && changedRulePairIds.size > 0) {
     store.lastBackfillCoverage = store.lastBackfillCoverage.filter((c) => !changedRulePairIds.has(c.pairId));
   }
+  if (changedRulePairIds.size > 0) {
+    lastBackfillRunAtMs = 0;
+    lastScanRunAtMs = 0;
+    historyClearedManually = false;
+  }
   recalcHistoryPnlForPairs();
   saveStore(store);
   return res.json({
@@ -1136,7 +1240,7 @@ app.post('/api/scan-now', async (req, res) => {
     return res.status(403).json({ error: 'Invalid Dashboard PIN' });
   }
   try {
-    const summary = await runScanCycle();
+    const summary = await ensureLiveScanSynced({ force: true });
     return res.json(summary);
   } catch (err) {
     console.error('/api/scan-now error:', err);

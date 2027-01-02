@@ -1065,6 +1065,38 @@ console.log('21. Testing Admin PIN protection, secret redaction, and mutating ro
       body: JSON.stringify({ newPin: '1111' }),
     });
     assert.equal(envChangeRes.status, 400);
+
+    // Unauthenticated View-Only /api/auto-sync succeeds safely without leaking config/secrets
+    const autoSync1Res = await fetch(`${envUrl}/api/auto-sync`, { method: 'POST' });
+    assert.equal(autoSync1Res.status, 200, 'View-Only visitors must be allowed to auto-sync on load');
+    const autoSync1 = await autoSync1Res.json();
+    assert.equal(autoSync1.ok, true);
+    assert.equal(autoSync1.config, undefined, 'Auto-sync must not expose config or secrets');
+    assert.ok(Array.isArray(autoSync1.scannerStates));
+    assert.ok(Array.isArray(autoSync1.tradeHistory));
+    assert.ok(Array.isArray(autoSync1.backfillCoverage));
+    if (autoSync1.backfillCoverage.length === 4 && autoSync1.backfillCoverage.every((c) => c.ok)) {
+      assert.equal(autoSync1.syncedLive, true);
+      assert.equal(autoSync1.syncedBackfill, true);
+      assert.equal(autoSync1.scannerStates.length, 4);
+      assert.ok(autoSync1.tradeHistory.length > 0);
+      const autoSync2 = await (await fetch(`${envUrl}/api/auto-sync`, { method: 'POST' })).json();
+      assert.equal(autoSync2.syncedLive, false, 'Immediate repeat auto-sync must hit live scan cooldown');
+      assert.equal(autoSync2.syncedBackfill, false, 'Immediate repeat auto-sync must hit backfill cooldown');
+
+      // Explicit /api/scan-now on warm state must NOT add phantom 1500-bar boundary trades
+      const scanNowRes = await fetch(`${envUrl}/api/scan-now`, {
+        method: 'POST',
+        headers: { 'x-dashboard-pin': '7744' },
+      });
+      assert.equal(scanNowRes.status, 200);
+      const stateAfterScan = await (await fetch(`${envUrl}/api/state`, { headers: { 'x-dashboard-pin': '7744' } })).json();
+      assert.equal(stateAfterScan.tradeHistory.length, autoSync1.tradeHistory.length, 'Warm 1500-bar scan must preserve exact canonical backfill count');
+    }
+
+    // Manual admin backfill remains 403 locked for View-Only visitors
+    const manualBackfillNoPin = await fetch(`${envUrl}/api/backfill-history`, { method: 'POST' });
+    assert.equal(manualBackfillNoPin.status, 403);
   } finally {
     envProc.kill('SIGKILL');
     fs.rmSync(envDir, { recursive: true, force: true });

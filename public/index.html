@@ -1617,6 +1617,7 @@
           : '';
         return `${c.symbol}${tfLabel} (from ${fromStr}${ltfNote} → ${c.foundClosed ?? 0} trades)`;
       });
+      statusEl.className = 'rounded-xl p-3 text-xs border bg-slate-900/90 border-slate-700 text-slate-300';
       statusEl.innerHTML = `<strong class="text-emerald-300">Feed History Coverage:</strong> ${covParts.join(' • ')}`;
       statusEl.classList.remove('hidden');
     }
@@ -2328,7 +2329,40 @@
       if (copyEnvBtn) copyEnvBtn.disabled = !canEdit;
     }
 
-    async function refreshState({ restoreLocalIfEmpty = false } = {}) {
+    let activePageAutoSync = null;
+    async function autoSyncOnPageLoad() {
+      if (activePageAutoSync) return activePageAutoSync;
+      const calStatusEl = document.getElementById('calSyncStatus');
+      const hadCoverage = Array.isArray(backfillCoverageCache) && backfillCoverageCache.length > 0;
+      if (!hadCoverage && calStatusEl) {
+        calStatusEl.className = 'rounded-xl p-3 text-xs border bg-sky-500/10 border-sky-500/35 text-sky-200';
+        calStatusEl.textContent = 'Auto-syncing live setups & historical calendar trades...';
+        calStatusEl.classList.remove('hidden');
+      }
+      activePageAutoSync = (async () => {
+        try {
+          const res = await fetch('/api/auto-sync', { method: 'POST', cache: 'no-store' });
+          if (!res.ok) return;
+          const syncData = await res.json();
+          if (Array.isArray(syncData.scannerStates)) renderStates(syncData.scannerStates);
+          if (Array.isArray(syncData.alerts)) renderAlerts(syncData.alerts);
+          if (Array.isArray(syncData.backfillCoverage) && syncData.backfillCoverage.length) {
+            syncCoverageCache(syncData.backfillCoverage);
+          }
+          if (Array.isArray(syncData.tradeHistory)) {
+            syncTradeHistory(syncData.tradeHistory, { replace: true });
+          }
+          renderCalendar();
+        } catch {
+          if (!hadCoverage) renderBackfillStatusBanner();
+        }
+      })().finally(() => {
+        activePageAutoSync = null;
+      });
+      return activePageAutoSync;
+    }
+
+    async function refreshState({ restoreLocalIfEmpty = false, autoSyncOnLoad = false } = {}) {
       const res = await fetch('/api/state', { headers: apiHeaders(), cache: 'no-store' });
       const data = await res.json();
       if (data.requiresPin && !data.unlocked && dashboardPin && !forceViewOnly) {
@@ -2423,11 +2457,9 @@
         });
       }
       renderCalendar();
-      if (canEdit && (!localStorage.getItem('sweeppulse_autobackfill_v12') || hasStaleTfCache)) {
-        localStorage.setItem('sweeppulse_autobackfill_v12', '1');
-        backfillPastTrades({ silent: true });
-      } else if (canEdit && (tradeHistoryCache.length === 0 || backfillCoverageCache.length === 0) && !sessionStorage.getItem('sweeppulse_autobackfill_v12s')) {
-        sessionStorage.setItem('sweeppulse_autobackfill_v12s', '1');
+      if (autoSyncOnLoad) {
+        autoSyncOnPageLoad();
+      } else if (canEdit && hasStaleTfCache) {
         backfillPastTrades({ silent: true });
       }
 
@@ -2758,13 +2790,13 @@
     document.getElementById('liveAutoPoll').addEventListener('change', (e) => {
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       if (e.target.checked) {
-        const pollFn = () => (currentSecurityMeta.canEdit ? triggerLiveScan() : refreshState({ restoreLocalIfEmpty: false }));
+        const pollFn = () => (currentSecurityMeta.canEdit ? triggerLiveScan() : autoSyncOnPageLoad());
         pollFn();
         pollTimer = setInterval(pollFn, 60000);
       }
     });
 
-    refreshState({ restoreLocalIfEmpty: true });
+    refreshState({ restoreLocalIfEmpty: true, autoSyncOnLoad: true });
   </script>
 </body>
 </html>
