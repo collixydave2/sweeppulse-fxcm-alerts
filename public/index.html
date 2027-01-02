@@ -346,9 +346,6 @@
 
     <!-- TAB 2: ALERT CHANNELS & STRATEGY RULES -->
     <section id="tab-channels" class="tab-panel hidden space-y-6">
-      <div id="rulesLockedBanner" class="hidden rounded-xl p-4 text-xs sm:text-sm font-medium border bg-amber-500/10 border-amber-500/40 text-amber-200">
-        🔒 <strong>View-Only Protection Active:</strong> Strategy rules below are read-only so visitors cannot edit your timeframes, R:R, or risk settings. Enter the Admin PIN in the header above to unlock editing.
-      </div>
       <form id="settingsForm" class="space-y-6">
         <div class="glass rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -2300,7 +2297,6 @@
       if (!canEdit && calCsvDrawer) calCsvDrawer.classList.add('hidden');
 
       // Tab 3: Disable all Pair Rule inputs & hide Alert Channel tokens when View-Only
-      document.getElementById('rulesLockedBanner')?.classList.toggle('hidden', canEdit);
       document.getElementById('channelsLockedNotice')?.classList.toggle('hidden', canEdit);
       document.getElementById('channelsGrid')?.classList.toggle('hidden', !canEdit);
       document.getElementById('rulesActionButtons')?.classList.toggle('hidden', !canEdit);
