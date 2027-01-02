@@ -1023,9 +1023,51 @@ console.log('21. Testing Admin PIN protection, secret redaction, and mutating ro
       body: JSON.stringify({ riskUsd: 50 }),
     });
     assert.equal(stillLockedRes.status, 403);
+
+    // Ensure HTML contains no 'Exit View-Only' bypass button
+    const htmlPage = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+    assert.equal(htmlPage.includes('Exit View-Only'), false, 'UI must not provide an Exit View-Only bypass button');
   } finally {
     proc.kill('SIGKILL');
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 4. Env DASHBOARD_PIN locks permanently across restarts and blocks /api/security/pin overrides
+  const envDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sweeppulse-envpin-test-'));
+  const envPort = port + 1;
+  const envUrl = `http://127.0.0.1:${envPort}`;
+  const envProc = spawn('node', ['server.js'], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      PORT: String(envPort),
+      SWEEPPULSE_DATA_DIR: envDir,
+      DASHBOARD_PIN: '7744',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    for (let i = 0; i < 40; i++) {
+      try {
+        const r = await fetch(`${envUrl}/api/health`);
+        if (r.ok) break;
+      } catch {}
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const envStateLocked = await (await fetch(`${envUrl}/api/state`)).json();
+    assert.equal(envStateLocked.requiresPin, true);
+    assert.equal(envStateLocked.unlocked, false);
+    assert.equal(envStateLocked.pinSource, 'env');
+
+    const envChangeRes = await fetch(`${envUrl}/api/security/pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dashboard-pin': '7744' },
+      body: JSON.stringify({ newPin: '1111' }),
+    });
+    assert.equal(envChangeRes.status, 400);
+  } finally {
+    envProc.kill('SIGKILL');
+    fs.rmSync(envDir, { recursive: true, force: true });
   }
 }
 

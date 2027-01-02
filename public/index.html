@@ -1071,6 +1071,7 @@
         const pvEl = document.getElementById(`p${idx}_pointValue`);
 
         presetEl.addEventListener('change', () => {
+          if (!currentSecurityMeta.canEdit) return;
           const match = PAIR_PRESETS.find((p) => p.sym === presetEl.value);
           if (match) {
             symEl.value = match.sym;
@@ -1083,6 +1084,7 @@
         });
 
         symEl.addEventListener('input', () => {
+          if (!currentSecurityMeta.canEdit) return;
           const typed = symEl.value.trim().toUpperCase();
           const clean = typed.replace(/^[A-Z0-9_]+:/, '');
           const match = PAIR_PRESETS.find((p) => p.sym === typed)
@@ -1093,6 +1095,7 @@
 
       grid.querySelectorAll('.copy-p1-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
+          if (!currentSecurityMeta.canEdit) return;
           const targetIdx = Number(btn.dataset.copyP1);
           const draft = readConfigForm();
           const p1 = draft.pairConfigs[0];
@@ -2243,15 +2246,18 @@
       const pinDrawer = document.getElementById('pinSetupDrawer');
 
       if (!canEdit) {
-        badge.textContent = requiresPin ? '🔒 View-Only Protected' : '👁 View-Only Preview';
+        badge.textContent = requiresPin ? '🔒 View-Only Protected' : '🔒 View-Only Mode';
         badge.className = 'text-xs px-2.5 py-1 rounded-full border font-semibold bg-sky-500/15 text-sky-300 border-sky-500/40';
         adminActions.classList.add('hidden');
         pinDrawer.classList.add('hidden');
-        pinControls.classList.remove('hidden');
-        const showPinField = requiresPin;
-        pinInput.classList.toggle('hidden', !showPinField);
-        rememberPinChk?.parentElement?.classList.toggle('hidden', !showPinField);
-        unlockBtn.textContent = showPinField ? 'Unlock' : 'Exit View-Only';
+        if (requiresPin) {
+          pinControls.classList.remove('hidden');
+          pinInput.classList.remove('hidden');
+          rememberPinChk?.parentElement?.classList.remove('hidden');
+          unlockBtn.textContent = 'Unlock';
+        } else {
+          pinControls.classList.add('hidden');
+        }
       } else {
         pinControls.classList.add('hidden');
         adminActions.classList.remove('hidden');
@@ -2265,7 +2271,7 @@
           lockNowBtn.classList.remove('hidden');
           removePinBtn.classList.toggle('hidden', pinSource === 'env');
         } else {
-          badge.textContent = '⚠ Unprotected (Public can edit)';
+          badge.textContent = '⚠ Unprotected (Set Admin PIN before sharing)';
           badge.className = 'text-xs px-2.5 py-1 rounded-full border font-semibold bg-amber-500/15 text-amber-300 border-amber-500/40';
           openPinBtn.textContent = 'Set Admin PIN';
           openPinBtn.disabled = false;
@@ -2301,6 +2307,9 @@
       document.getElementById('channelsGrid')?.classList.toggle('hidden', !canEdit);
       document.getElementById('rulesActionButtons')?.classList.toggle('hidden', !canEdit);
       document.getElementById('settingsActionsBar')?.classList.toggle('hidden', !canEdit);
+      document.querySelectorAll('.copy-p1-btn').forEach((btn) => {
+        btn.classList.toggle('hidden', !canEdit);
+      });
       const settingsForm = document.getElementById('settingsForm');
       if (settingsForm) {
         settingsForm.querySelectorAll('input, select, button').forEach((el) => {
@@ -2441,12 +2450,7 @@
     }
 
     async function handleUnlockAttempt() {
-      if (forceViewOnly && !currentSecurityMeta.requiresPin) {
-        forceViewOnly = false;
-        const cleanUrl = window.location.pathname + window.location.hash;
-        try { window.history.replaceState({}, '', cleanUrl); } catch {}
-        await refreshState({ restoreLocalIfEmpty: false });
-        showToast('Exited View-Only Preview.', 'info');
+      if (!currentSecurityMeta.requiresPin) {
         return;
       }
       const pinInput = document.getElementById('pinInput');
@@ -2550,15 +2554,18 @@
     });
 
     document.getElementById('shareViewLinkBtn')?.addEventListener('click', async () => {
+      if (!currentSecurityMeta.requiresPin) {
+        const drawer = document.getElementById('pinSetupDrawer');
+        drawer.classList.remove('hidden');
+        document.getElementById('newPinInput')?.focus();
+        showToast('Set an Admin PIN first so your friend cannot edit values or exit View-Only Mode!', 'error');
+        return;
+      }
       const viewUrl = `${window.location.origin}/?view=1`;
       try {
         await navigator.clipboard.writeText(viewUrl);
       } catch {}
-      if (currentSecurityMeta.requiresPin) {
-        showToast(`View-Only Friend Link copied (${viewUrl}). Anyone opening your site without your Admin PIN stays locked in View-Only Mode!`, 'success');
-      } else {
-        showToast(`View-Only Link copied (${viewUrl}). Tip: Click "Set Admin PIN" so friends cannot remove ?view=1 and edit settings.`, 'info');
-      }
+      showToast(`View-Only Friend Link copied (${viewUrl}). Anyone opening your site without your Admin PIN stays locked in View-Only Mode!`, 'success');
     });
 
     document.getElementById('copyCronUrlBtn').addEventListener('click', async () => {
