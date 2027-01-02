@@ -73,11 +73,6 @@
       </div>
     </div>
 
-    <!-- Read-Only Notice Banner -->
-    <div id="readOnlyBanner" class="hidden rounded-xl p-3.5 text-xs sm:text-sm font-medium border bg-sky-500/10 border-sky-500/35 text-sky-200 flex flex-wrap items-center justify-between gap-2">
-      <span>🔒 <strong>View-Only Protected Mode:</strong> Live Monitor, Lot Calculator (local), Trade Calendar, and Pine Script are open to view. Editing rules, channels, history, or viewing private tokens requires the owner's Admin PIN above.</span>
-    </div>
-
     <!-- Toast Banner -->
     <div id="toastBanner" class="hidden rounded-xl p-3.5 text-sm font-medium border"></div>
 
@@ -2248,7 +2243,6 @@
       const openPinBtn = document.getElementById('openPinSetupBtn');
       const lockNowBtn = document.getElementById('lockNowBtn');
       const removePinBtn = document.getElementById('removePinBtn');
-      const readOnlyBanner = document.getElementById('readOnlyBanner');
       const pinDrawer = document.getElementById('pinSetupDrawer');
 
       if (!canEdit) {
@@ -2257,13 +2251,11 @@
         adminActions.classList.add('hidden');
         pinDrawer.classList.add('hidden');
         pinControls.classList.remove('hidden');
-        readOnlyBanner.classList.remove('hidden');
         const showPinField = requiresPin;
         pinInput.classList.toggle('hidden', !showPinField);
         rememberPinChk?.parentElement?.classList.toggle('hidden', !showPinField);
         unlockBtn.textContent = showPinField ? 'Unlock' : 'Exit View-Only';
       } else {
-        readOnlyBanner.classList.add('hidden');
         pinControls.classList.add('hidden');
         adminActions.classList.remove('hidden');
         if (requiresPin) {
