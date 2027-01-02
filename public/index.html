@@ -27,11 +27,56 @@
           Monitors <strong class="text-slate-200">4 independent pairs</strong> (Gold, Silver, NAS100 &amp; BTC Coinbase or custom) 24/7 with their own personal Sweep / Intrabar timeframes, R:R targets, quality rules, and lot sizing.
         </p>
       </div>
-      <div id="pinControls" class="hidden flex items-center gap-2">
-        <input type="password" id="pinInput" placeholder="Dashboard PIN" class="rounded-lg px-3 py-2 text-xs w-36" />
-        <button id="unlockPinBtn" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">Unlock</button>
+      <div id="securityControls" class="flex flex-col sm:items-end gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="securityBadge" class="text-xs px-2.5 py-1 rounded-full border font-semibold bg-amber-500/15 text-amber-300 border-amber-500/40">Checking Lock...</span>
+          <div id="adminAuthActions" class="hidden flex flex-wrap items-center gap-2">
+            <button type="button" id="openPinSetupBtn" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-semibold transition">Set Admin PIN</button>
+            <button type="button" id="shareViewLinkBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-xs font-semibold transition">Copy View-Only Link</button>
+            <button type="button" id="lockNowBtn" class="hidden px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 text-xs font-semibold transition">Lock Now</button>
+          </div>
+        </div>
+        <div id="pinControls" class="hidden flex flex-wrap items-center gap-2">
+          <input type="password" id="pinInput" placeholder="Admin PIN" autocomplete="off" class="rounded-lg px-3 py-1.5 text-xs w-32" />
+          <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+            <input type="checkbox" id="rememberPinChk" checked class="rounded" /> Stay unlocked
+          </label>
+          <button type="button" id="unlockPinBtn" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">Unlock</button>
+        </div>
       </div>
     </header>
+
+    <!-- Inline Admin PIN Setup / Change Drawer -->
+    <div id="pinSetupDrawer" class="hidden glass rounded-2xl p-4 sm:p-5 border border-amber-500/40 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-white">Protect Dashboard From Friend / Public Edits</h3>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Set an Admin PIN so anyone opening your link lands in <strong class="text-slate-200">View-Only Mode</strong> (can watch prices, use the Lot Calculator locally, and view Trade Calendar, but cannot edit rules, clear history, send tests, or see private alert tokens).
+          </p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <input type="password" id="newPinInput" placeholder="New Admin PIN (4+ chars)" autocomplete="new-password" class="rounded-lg px-3 py-2 text-xs w-52 mono" />
+        <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="showNewPinChk" class="rounded" /> Show
+        </label>
+        <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="rememberNewPinChk" checked class="rounded" /> Remember on this device
+        </label>
+        <button type="button" id="savePinBtn" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">Enable / Save PIN</button>
+        <button type="button" id="removePinBtn" class="hidden px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 text-xs font-semibold transition">Remove PIN</button>
+        <button type="button" id="cancelPinBtn" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Cancel</button>
+      </div>
+      <div class="text-[11px] text-amber-300/90">
+        Important for Render: After saving your PIN, open <strong>24/7 Free Host &amp; Cron Setup</strong> → <strong>Copy .env Block</strong> → update Render Environment Variables so the Admin PIN also survives Render restarts.
+      </div>
+    </div>
+
+    <!-- Read-Only Notice Banner -->
+    <div id="readOnlyBanner" class="hidden rounded-xl p-3.5 text-xs sm:text-sm font-medium border bg-sky-500/10 border-sky-500/35 text-sky-200 flex flex-wrap items-center justify-between gap-2">
+      <span>🔒 <strong>View-Only Protected Mode:</strong> Live Monitor, Lot Calculator (local), Trade Calendar, and Pine Script are open to view. Editing rules, channels, history, or viewing private tokens requires the owner's Admin PIN above.</span>
+    </div>
 
     <!-- Toast Banner -->
     <div id="toastBanner" class="hidden rounded-xl p-3.5 text-sm font-medium border"></div>
@@ -306,13 +351,16 @@
 
     <!-- TAB 2: ALERT CHANNELS & STRATEGY RULES -->
     <section id="tab-channels" class="tab-panel hidden space-y-6">
+      <div id="rulesLockedBanner" class="hidden rounded-xl p-4 text-xs sm:text-sm font-medium border bg-amber-500/10 border-amber-500/40 text-amber-200">
+        🔒 <strong>View-Only Protection Active:</strong> Strategy rules below are read-only so visitors cannot edit your timeframes, R:R, or risk settings. Enter the Admin PIN in the header above to unlock editing.
+      </div>
       <form id="settingsForm" class="space-y-6">
         <div class="glass rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-white">Independent 4-Pair Setup Rules &amp; Timeframes</h2>
             <p class="text-xs text-slate-400">Configure Pair 1 (Gold 5m/1m), Pair 2 (Silver 15m/1m), Pair 3 (NAS100 3m/1m), and Pair 4 (BTC Coinbase 60m/30m) independently with their own symbol, timeframes, R:R, lot spec, and quality filters.</p>
           </div>
-          <div class="flex flex-wrap items-center gap-3">
+          <div id="rulesActionButtons" class="flex flex-wrap items-center gap-3">
             <button type="button" id="applyStructureAllBtn" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">
               Apply 2 / 6 / 6 to All Pairs
             </button>
@@ -331,8 +379,13 @@
 
         <div id="pairCardsGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
 
+        <!-- Locked Notice for Channels -->
+        <div id="channelsLockedNotice" class="hidden glass rounded-2xl p-5 border border-slate-700/80 text-xs sm:text-sm text-slate-300 flex items-center justify-between gap-3">
+          <span>🔒 <strong>Alert Channels &amp; Private Tokens Hidden:</strong> Telegram bot token, Discord webhook, ntfy topic, and Email credentials are hidden in View-Only Mode.</span>
+        </div>
+
         <!-- 4 Alert Channels -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div id="channelsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="glass rounded-2xl p-5 space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="font-semibold text-white">1. Telegram Bot</h3>
@@ -385,7 +438,7 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3 glass rounded-2xl p-4">
+        <div id="settingsActionsBar" class="flex flex-wrap items-center justify-between gap-3 glass rounded-2xl p-4">
           <div class="text-xs text-slate-400">Save settings, test all 4 alert channels for any pair, and copy the Environment Variables block below for permanent Render/Koyeb hosting.</div>
           <div class="flex flex-wrap items-center gap-2.5">
             <select id="testPairSelect" class="rounded-lg px-2.5 py-2 text-xs">
@@ -405,7 +458,7 @@
             <button type="button" id="testAlertBtn" class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-sm font-semibold transition">
               Send Test Alert
             </button>
-            <button type="submit" class="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition">
+            <button type="submit" id="settingsSubmitBtn" class="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition">
               Save Settings
             </button>
           </div>
@@ -426,22 +479,28 @@
           Checking 1-minute cron status...
         </div>
 
-        <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Your Personal 1-Minute Scan URL (Paste this into cron-job.org)</span>
-            <button id="copyCronUrlBtn" class="text-xs px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold">Copy URL</button>
-          </div>
-          <div id="cronUrlBox" class="mono text-xs text-emerald-300 break-all bg-slate-950 p-3 rounded-lg border border-slate-800">
-            Loading...
-          </div>
+        <div id="automationLockedNotice" class="hidden rounded-xl p-4 text-xs sm:text-sm border bg-amber-500/10 border-amber-500/40 text-amber-200">
+          🔒 <strong>Private Cron URL &amp; Environment Secrets Hidden:</strong> Enter the owner's Admin PIN above to view or copy the secret scan token URL and <code>.env</code> variables.
         </div>
 
-        <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Render / Koyeb Environment Variables Export</span>
-            <button id="copyEnvBtn" class="text-xs px-3 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-semibold">Copy .env Block</button>
+        <div id="automationSecretsWrap" class="space-y-4">
+          <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Your Personal 1-Minute Scan URL (Paste this into cron-job.org)</span>
+              <button id="copyCronUrlBtn" class="text-xs px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold">Copy URL</button>
+            </div>
+            <div id="cronUrlBox" class="mono text-xs text-emerald-300 break-all bg-slate-950 p-3 rounded-lg border border-slate-800">
+              Loading...
+            </div>
           </div>
-          <pre id="envExportBox" class="mono text-xs text-slate-300 overflow-x-auto bg-slate-950 p-3 rounded-lg border border-slate-800"></pre>
+
+          <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Render / Koyeb Environment Variables Export</span>
+              <button id="copyEnvBtn" class="text-xs px-3 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-semibold">Copy .env Block</button>
+            </div>
+            <pre id="envExportBox" class="mono text-xs text-slate-300 overflow-x-auto bg-slate-950 p-3 rounded-lg border border-slate-800"></pre>
+          </div>
         </div>
       </div>
     </section>
@@ -600,8 +659,31 @@
   </div>
 
   <script type="module">
-    let dashboardPin = sessionStorage.getItem('sweeppulse_pin') || '';
+    const urlParams = new URLSearchParams(window.location.search);
+    let forceViewOnly = urlParams.has('view') || urlParams.has('readonly');
+    const LS_PIN_KEY = 'sweeppulse_admin_pin_v1';
+    let dashboardPin = forceViewOnly ? '' : (sessionStorage.getItem('sweeppulse_pin') || localStorage.getItem(LS_PIN_KEY) || '');
     let currentConfig = null;
+    let currentSecurityMeta = { requiresPin: false, unlocked: !forceViewOnly, pinSource: 'none', canEdit: !forceViewOnly };
+
+    function persistPinLocally(pin, rememberDevice = true) {
+      const clean = String(pin || '').trim();
+      dashboardPin = clean;
+      try {
+        if (clean) sessionStorage.setItem('sweeppulse_pin', clean);
+        else sessionStorage.removeItem('sweeppulse_pin');
+        if (clean && rememberDevice) localStorage.setItem(LS_PIN_KEY, clean);
+        else localStorage.removeItem(LS_PIN_KEY);
+      } catch {}
+    }
+
+    function clearStoredPin() {
+      dashboardPin = '';
+      try {
+        sessionStorage.removeItem('sweeppulse_pin');
+        localStorage.removeItem(LS_PIN_KEY);
+      } catch {}
+    }
 
     const toastBanner = document.getElementById('toastBanner');
     function showToast(msg, kind = 'info') {
@@ -617,7 +699,7 @@
 
     function apiHeaders(extra = {}) {
       const h = { ...extra };
-      if (dashboardPin) h['x-dashboard-pin'] = dashboardPin;
+      if (!forceViewOnly && dashboardPin) h['x-dashboard-pin'] = dashboardPin;
       return h;
     }
 
@@ -1072,7 +1154,7 @@
 
     function saveConfigLocal(cfg) {
       try {
-        if (!cfg) return;
+        if (!cfg || !currentSecurityMeta.canEdit) return;
         const ch = cfg.channels || {};
         if ([cfg.cronToken, ch.telegramBotToken, ch.discordWebhookUrl, ch.resendApiKey, ch.smtpPass].includes('********')) {
           return;
@@ -1184,6 +1266,12 @@
 
     function updateCronAndEnvDisplay(cfg) {
       const box = document.getElementById('cronUrlBox');
+      const envBox = document.getElementById('envExportBox');
+      if (!currentSecurityMeta.canEdit) {
+        box.textContent = '🔒 Hidden in View-Only Mode';
+        envBox.textContent = '🔒 Hidden in View-Only Mode';
+        return;
+      }
       if (cfg?.cronToken && cfg.cronToken !== '********') {
         box.textContent = `${window.location.origin}/api/scan?token=${encodeURIComponent(cfg.cronToken)}`;
       } else {
@@ -1193,8 +1281,10 @@
       const pairs = normalizePairListFromConfig(cfg).map((p) => ({ ...p, rulePresetVersion: 2 }));
       const p1 = pairs[0];
       const ch = cfg?.channels || {};
+      const exportedPin = dashboardPin || (currentSecurityMeta.requiresPin ? '<YOUR_ADMIN_PIN>' : '');
       const lines = [
         `SCAN_SECRET=${cfg?.cronToken || 'replace-with-random-secret'}`,
+        `DASHBOARD_PIN=${exportedPin}`,
         `SCANNER_ENABLED=${cfg?.enabled !== false}`,
         `ENV_RULE_PRESET_VERSION=2`,
         `SYMBOLS=${pairs.filter((p) => p.enabled !== false).map((p) => p.symbol).join(',') || 'XAUUSD'}`,
@@ -1228,7 +1318,7 @@
         `SMTP_USER=${ch.smtpUser || ''}`,
         `SMTP_PASS=${ch.smtpPass || ''}`,
       ];
-      document.getElementById('envExportBox').textContent = lines.join('\n');
+      envBox.textContent = lines.join('\n');
     }
 
     function fillConfigForm(cfg) {
@@ -1355,12 +1445,14 @@
 
     // Auto-save form drafts locally on every keystroke/toggle so refreshing never wipes inputs
     document.getElementById('settingsForm').addEventListener('input', () => {
+      if (!currentSecurityMeta.canEdit) return;
       const draft = readConfigForm();
       saveConfigLocal(draft);
       updateCronAndEnvDisplay(draft);
       updateMonitorCardHeaders(draft);
     });
     document.getElementById('settingsForm').addEventListener('change', () => {
+      if (!currentSecurityMeta.canEdit) return;
       const draft = readConfigForm();
       saveConfigLocal(draft);
       updateCronAndEnvDisplay(draft);
@@ -2140,17 +2232,116 @@
     });
     renderCalendar();
 
+    function applySecurityUiState(data) {
+      const requiresPin = Boolean(data?.requiresPin);
+      const serverUnlocked = Boolean(data?.unlocked);
+      const pinSource = data?.pinSource || 'none';
+      const canEdit = !forceViewOnly && (!requiresPin || serverUnlocked);
+      currentSecurityMeta = { requiresPin, unlocked: serverUnlocked, pinSource, canEdit };
+
+      const badge = document.getElementById('securityBadge');
+      const pinControls = document.getElementById('pinControls');
+      const pinInput = document.getElementById('pinInput');
+      const rememberPinChk = document.getElementById('rememberPinChk');
+      const unlockBtn = document.getElementById('unlockPinBtn');
+      const adminActions = document.getElementById('adminAuthActions');
+      const openPinBtn = document.getElementById('openPinSetupBtn');
+      const lockNowBtn = document.getElementById('lockNowBtn');
+      const removePinBtn = document.getElementById('removePinBtn');
+      const readOnlyBanner = document.getElementById('readOnlyBanner');
+      const pinDrawer = document.getElementById('pinSetupDrawer');
+
+      if (!canEdit) {
+        badge.textContent = requiresPin ? '🔒 View-Only Protected' : '👁 View-Only Preview';
+        badge.className = 'text-xs px-2.5 py-1 rounded-full border font-semibold bg-sky-500/15 text-sky-300 border-sky-500/40';
+        adminActions.classList.add('hidden');
+        pinDrawer.classList.add('hidden');
+        pinControls.classList.remove('hidden');
+        readOnlyBanner.classList.remove('hidden');
+        const showPinField = requiresPin;
+        pinInput.classList.toggle('hidden', !showPinField);
+        rememberPinChk?.parentElement?.classList.toggle('hidden', !showPinField);
+        unlockBtn.textContent = showPinField ? 'Unlock' : 'Exit View-Only';
+      } else {
+        readOnlyBanner.classList.add('hidden');
+        pinControls.classList.add('hidden');
+        adminActions.classList.remove('hidden');
+        if (requiresPin) {
+          badge.textContent = pinSource === 'env' ? '🔒 Render PIN Active (Admin)' : '🔒 Admin PIN Active';
+          badge.className = 'text-xs px-2.5 py-1 rounded-full border font-semibold bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
+          openPinBtn.textContent = pinSource === 'env' ? 'PIN via Render Env' : 'Change PIN';
+          openPinBtn.disabled = pinSource === 'env';
+          openPinBtn.classList.toggle('opacity-60', pinSource === 'env');
+          openPinBtn.classList.toggle('cursor-not-allowed', pinSource === 'env');
+          lockNowBtn.classList.remove('hidden');
+          removePinBtn.classList.toggle('hidden', pinSource === 'env');
+        } else {
+          badge.textContent = '⚠ Unprotected (Public can edit)';
+          badge.className = 'text-xs px-2.5 py-1 rounded-full border font-semibold bg-amber-500/15 text-amber-300 border-amber-500/40';
+          openPinBtn.textContent = 'Set Admin PIN';
+          openPinBtn.disabled = false;
+          openPinBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+          lockNowBtn.classList.add('hidden');
+          removePinBtn.classList.add('hidden');
+        }
+      }
+
+      // Tab 1: Lock Run Scan Now button when View-Only
+      const scanNowBtn = document.getElementById('scanNowBtn');
+      if (scanNowBtn) {
+        scanNowBtn.disabled = !canEdit;
+        scanNowBtn.classList.toggle('opacity-50', !canEdit);
+        scanNowBtn.classList.toggle('cursor-not-allowed', !canEdit);
+        scanNowBtn.textContent = canEdit ? 'Run Scan Now' : '🔒 Scan Locked';
+      }
+
+      // Tab 2: Hide calendar mutation buttons when View-Only
+      const calBackfillBtn = document.getElementById('calBackfillBtn');
+      const calToggleCsvBtn = document.getElementById('calToggleCsvBtn');
+      const calClearBtn = document.getElementById('calClearBtn');
+      const calCsvDrawer = document.getElementById('calCsvDrawer');
+      [calBackfillBtn, calToggleCsvBtn, calClearBtn].forEach((btn) => {
+        if (!btn) return;
+        btn.disabled = !canEdit;
+        btn.classList.toggle('hidden', !canEdit);
+      });
+      if (!canEdit && calCsvDrawer) calCsvDrawer.classList.add('hidden');
+
+      // Tab 3: Disable all Pair Rule inputs & hide Alert Channel tokens when View-Only
+      document.getElementById('rulesLockedBanner')?.classList.toggle('hidden', canEdit);
+      document.getElementById('channelsLockedNotice')?.classList.toggle('hidden', canEdit);
+      document.getElementById('channelsGrid')?.classList.toggle('hidden', !canEdit);
+      document.getElementById('rulesActionButtons')?.classList.toggle('hidden', !canEdit);
+      document.getElementById('settingsActionsBar')?.classList.toggle('hidden', !canEdit);
+      const settingsForm = document.getElementById('settingsForm');
+      if (settingsForm) {
+        settingsForm.querySelectorAll('input, select, button').forEach((el) => {
+          el.disabled = !canEdit;
+          el.classList.toggle('opacity-70', !canEdit);
+          el.classList.toggle('cursor-not-allowed', !canEdit);
+        });
+      }
+
+      // Tab 4: Hide 24/7 secret Cron URL & .env tokens when View-Only
+      document.getElementById('automationLockedNotice')?.classList.toggle('hidden', canEdit);
+      document.getElementById('automationSecretsWrap')?.classList.toggle('hidden', !canEdit);
+      const copyCronBtn = document.getElementById('copyCronUrlBtn');
+      const copyEnvBtn = document.getElementById('copyEnvBtn');
+      if (copyCronBtn) copyCronBtn.disabled = !canEdit;
+      if (copyEnvBtn) copyEnvBtn.disabled = !canEdit;
+    }
+
     async function refreshState({ restoreLocalIfEmpty = false } = {}) {
       const res = await fetch('/api/state', { headers: apiHeaders(), cache: 'no-store' });
       const data = await res.json();
-      if (data.requiresPin && !data.unlocked) {
-        document.getElementById('pinControls').classList.remove('hidden');
-      } else {
-        document.getElementById('pinControls').classList.add('hidden');
+      if (data.requiresPin && !data.unlocked && dashboardPin && !forceViewOnly) {
+        clearStoredPin();
+        showToast('Saved Admin PIN is invalid or expired — switched to View-Only Mode.', 'error');
       }
+      applySecurityUiState(data);
 
       const localCfg = loadConfigLocal();
-      const canEdit = !data.requiresPin || data.unlocked;
+      const canEdit = currentSecurityMeta.canEdit;
 
       // Only restore from localStorage if server has NO configured channels and NO explicit runtime save yet.
       // If localStorage is from an older < 3 pair schema, preserve saved channels while keeping the new 3-pair defaults.
@@ -2261,19 +2452,135 @@
       }
     }
 
-    document.getElementById('unlockPinBtn').addEventListener('click', async () => {
-      dashboardPin = document.getElementById('pinInput').value.trim();
-      sessionStorage.setItem('sweeppulse_pin', dashboardPin);
+    async function handleUnlockAttempt() {
+      if (forceViewOnly && !currentSecurityMeta.requiresPin) {
+        forceViewOnly = false;
+        const cleanUrl = window.location.pathname + window.location.hash;
+        try { window.history.replaceState({}, '', cleanUrl); } catch {}
+        await refreshState({ restoreLocalIfEmpty: false });
+        showToast('Exited View-Only Preview.', 'info');
+        return;
+      }
+      const pinInput = document.getElementById('pinInput');
+      const entered = pinInput.value.trim();
+      if (!entered) {
+        showToast('Enter the Admin PIN first.', 'error');
+        pinInput.focus();
+        return;
+      }
+      const verifyRes = await fetch('/api/state', { headers: { 'x-dashboard-pin': entered }, cache: 'no-store' });
+      const verifyData = await verifyRes.json();
+      if (!verifyData.unlocked) {
+        pinInput.select();
+        showToast('Wrong Admin PIN — staying in View-Only Mode.', 'error');
+        return;
+      }
+      const remember = Boolean(document.getElementById('rememberPinChk')?.checked);
+      persistPinLocally(entered, remember);
+      if (forceViewOnly) {
+        forceViewOnly = false;
+        try { window.history.replaceState({}, '', window.location.pathname + window.location.hash); } catch {}
+      }
+      pinInput.value = '';
       await refreshState({ restoreLocalIfEmpty: true });
-      showToast('Dashboard PIN updated.', 'info');
+      showToast('Admin unlocked! Editing & alert channels enabled.', 'success');
+    }
+
+    document.getElementById('unlockPinBtn').addEventListener('click', handleUnlockAttempt);
+    document.getElementById('pinInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleUnlockAttempt();
+      }
+    });
+
+    document.getElementById('openPinSetupBtn')?.addEventListener('click', () => {
+      const drawer = document.getElementById('pinSetupDrawer');
+      drawer.classList.toggle('hidden');
+      if (!drawer.classList.contains('hidden')) {
+        const inp = document.getElementById('newPinInput');
+        inp.value = '';
+        inp.focus();
+      }
+    });
+
+    document.getElementById('cancelPinBtn')?.addEventListener('click', () => {
+      document.getElementById('pinSetupDrawer').classList.add('hidden');
+    });
+
+    document.getElementById('showNewPinChk')?.addEventListener('change', (e) => {
+      const inp = document.getElementById('newPinInput');
+      if (inp) inp.type = e.target.checked ? 'text' : 'password';
+    });
+
+    document.getElementById('savePinBtn')?.addEventListener('click', async () => {
+      const newPin = (document.getElementById('newPinInput')?.value || '').trim();
+      if (newPin.length < 4 || newPin.length > 64) {
+        showToast('Admin PIN must be at least 4 characters (up to 64).', 'error');
+        return;
+      }
+      const res = await fetch('/api/security/pin', {
+        method: 'POST',
+        headers: apiHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ newPin }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Failed to save Admin PIN.', 'error');
+        return;
+      }
+      const remember = Boolean(document.getElementById('rememberNewPinChk')?.checked);
+      persistPinLocally(newPin, remember);
+      document.getElementById('newPinInput').value = '';
+      document.getElementById('pinSetupDrawer').classList.add('hidden');
+      await refreshState({ restoreLocalIfEmpty: false });
+      showToast('Admin PIN enabled! Anyone without this PIN stays locked in View-Only Mode. Copy .env Block in 24/7 Setup into Render to keep it permanently.', 'success');
+    });
+
+    document.getElementById('removePinBtn')?.addEventListener('click', async () => {
+      const res = await fetch('/api/security/pin', {
+        method: 'POST',
+        headers: apiHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ newPin: '' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Failed to remove Admin PIN.', 'error');
+        return;
+      }
+      clearStoredPin();
+      document.getElementById('pinSetupDrawer').classList.add('hidden');
+      await refreshState({ restoreLocalIfEmpty: false });
+      showToast('Admin PIN removed — dashboard is public again.', 'info');
+    });
+
+    document.getElementById('lockNowBtn')?.addEventListener('click', async () => {
+      clearStoredPin();
+      document.getElementById('pinSetupDrawer').classList.add('hidden');
+      await refreshState({ restoreLocalIfEmpty: false });
+      showToast('Locked! Dashboard is now in View-Only Mode.', 'info');
+    });
+
+    document.getElementById('shareViewLinkBtn')?.addEventListener('click', async () => {
+      const viewUrl = `${window.location.origin}/?view=1`;
+      try {
+        await navigator.clipboard.writeText(viewUrl);
+      } catch {}
+      if (currentSecurityMeta.requiresPin) {
+        showToast(`View-Only Friend Link copied (${viewUrl}). Anyone opening your site without your Admin PIN stays locked in View-Only Mode!`, 'success');
+      } else {
+        showToast(`View-Only Link copied (${viewUrl}). Tip: Click "Set Admin PIN" so friends cannot remove ?view=1 and edit settings.`, 'info');
+      }
     });
 
     document.getElementById('copyCronUrlBtn').addEventListener('click', async () => {
+      if (!currentSecurityMeta.canEdit) return showToast('Locked in View-Only Mode.', 'error');
       await navigator.clipboard.writeText(document.getElementById('cronUrlBox').textContent.trim());
       showToast('1-minute Scan URL copied!', 'success');
     });
 
     document.getElementById('copyEnvBtn').addEventListener('click', async () => {
+      if (!currentSecurityMeta.canEdit) return showToast('Locked in View-Only Mode.', 'error');
       await navigator.clipboard.writeText(document.getElementById('envExportBox').textContent.trim());
       showToast('.env block copied! Paste into Render / Koyeb Environment Variables.', 'success');
     });
@@ -2291,6 +2598,10 @@
     }
 
     async function saveConfig() {
+      if (!currentSecurityMeta.canEdit) {
+        showToast('View-Only Mode: Enter the Admin PIN above to edit settings.', 'error');
+        return false;
+      }
       const payload = readConfigForm();
       saveConfigLocal({ ...payload, savedByUser: true });
       const res = await fetch('/api/config', {
@@ -2326,6 +2637,7 @@
     }
 
     document.getElementById('applyStructureAllBtn').addEventListener('click', async () => {
+      if (!currentSecurityMeta.canEdit) return;
       const current = readConfigForm();
       const updatedCfg = {
         ...current,
@@ -2342,6 +2654,7 @@
     });
 
     document.getElementById('applyRrAllBtn').addEventListener('click', async () => {
+      if (!currentSecurityMeta.canEdit) return;
       const current = readConfigForm();
       const updatedCfg = {
         ...current,
@@ -2357,6 +2670,7 @@
     });
 
     document.getElementById('resetDefaultPairsBtn').addEventListener('click', async () => {
+      if (!currentSecurityMeta.canEdit) return;
       const current = readConfigForm();
       const resetCfg = {
         ...current,
@@ -2376,6 +2690,7 @@
     });
 
     document.getElementById('testAlertBtn').addEventListener('click', async () => {
+      if (!currentSecurityMeta.canEdit) return;
       const btn = document.getElementById('testAlertBtn');
       btn.disabled = true;
       btn.textContent = 'Sending...';
@@ -2384,7 +2699,7 @@
         const pairId = document.getElementById('testPairSelect')?.value || 'pair1';
         const testType = document.getElementById('testTypeSelect')?.value || 'ENTRY';
         const pairNum = pairId.replace('pair', '') || '1';
-        const typeMap = { BE: 'Breakeven', SL: 'SL Hit', TP: 'TP Hit', EXPIRED: 'Expired Setup', ENTRY: 'Entry' };
+        const typeMap = { CHOCH: 'CHoCH Confirmed', BE: 'Breakeven', SL: 'SL Hit', TP: 'TP Hit', EXPIRED: 'Expired Setup', ENTRY: 'Entry' };
         const typeLabel = typeMap[testType] || 'Entry';
         showInlineStatus(`Dispatching ${typeLabel} test alert for Pair ${pairNum}...`, 'info');
         const res = await fetch('/api/test-alert', {
@@ -2420,6 +2735,10 @@
     });
 
     async function triggerLiveScan() {
+      if (!currentSecurityMeta.canEdit) {
+        showToast('Locked in View-Only Mode. Enter Admin PIN to run manual scans.', 'error');
+        return;
+      }
       const btn = document.getElementById('scanNowBtn');
       btn.disabled = true;
       btn.textContent = 'Scanning FXCM...';
@@ -2434,7 +2753,7 @@
         await refreshState({ restoreLocalIfEmpty: false });
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Run Scan Now';
+        btn.textContent = currentSecurityMeta.canEdit ? 'Run Scan Now' : '🔒 Scan Locked';
       }
     }
 
@@ -2444,8 +2763,9 @@
     document.getElementById('liveAutoPoll').addEventListener('change', (e) => {
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       if (e.target.checked) {
-        triggerLiveScan();
-        pollTimer = setInterval(triggerLiveScan, 60000);
+        const pollFn = () => (currentSecurityMeta.canEdit ? triggerLiveScan() : refreshState({ restoreLocalIfEmpty: false }));
+        pollFn();
+        pollTimer = setInterval(pollFn, 60000);
       }
     });
 

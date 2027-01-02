@@ -11,7 +11,9 @@ import { calculateLotSize } from './lib/lotCalculator.js';
 import { buildPairBarsFromCsv } from './lib/tvCsvImport.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.SWEEPPULSE_DATA_DIR
+  ? path.resolve(process.env.SWEEPPULSE_DATA_DIR)
+  : path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const INDEX_HTML_PATH = path.join(__dirname, 'public', 'index.html');
 
@@ -141,6 +143,7 @@ function buildEnvConfig() {
 
   const base = {
     cronToken: (process.env.SCAN_SECRET || '').trim(),
+    dashboardPin: (process.env.DASHBOARD_PIN || '').trim(),
     enabled: parseBool(process.env.SCANNER_ENABLED, true),
     symbols: baseSyms,
     htfMinutes: Math.max(1, Math.min(240, Number(process.env.HTF_MINUTES || 5))),
@@ -285,6 +288,7 @@ function loadStore() {
   const config = {
     ...envCfg,
     ...savedCfg,
+    dashboardPin: (process.env.DASHBOARD_PIN || savedCfg.dashboardPin || '').trim(),
     pairConfigs,
     channels: mergedChannels,
   };
@@ -420,25 +424,40 @@ function safeCompare(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function getEffectiveDashboardPin() {
+  const envPin = (process.env.DASHBOARD_PIN || '').trim();
+  if (envPin) return envPin;
+  return (typeof store !== 'undefined' ? (store?.config?.dashboardPin || '').trim() : '');
+}
+
 function checkDashboardPin(req) {
-  const pin = (process.env.DASHBOARD_PIN || '').trim();
+  const pin = getEffectiveDashboardPin();
   if (!pin) return true;
   const supplied = req.headers['x-dashboard-pin'] || req.query.pin || '';
   return safeCompare(supplied, pin);
 }
 
 function sanitizeConfigForClient(cfg, unlocked) {
-  if (unlocked) return cfg;
+  const { dashboardPin: _omittedPin, ...safeCfg } = cfg || {};
+  if (unlocked) return safeCfg;
+  const ch = safeCfg.channels || {};
   return {
-    ...cfg,
-    cronToken: cfg.cronToken ? '********' : '',
-    twelveDataApiKey: cfg.twelveDataApiKey ? '********' : '',
+    ...safeCfg,
+    cronToken: safeCfg.cronToken ? '********' : '',
+    twelveDataApiKey: safeCfg.twelveDataApiKey ? '********' : '',
     channels: {
-      ...cfg.channels,
-      telegramBotToken: cfg.channels.telegramBotToken ? '********' : '',
-      discordWebhookUrl: cfg.channels.discordWebhookUrl ? '********' : '',
-      resendApiKey: cfg.channels.resendApiKey ? '********' : '',
-      smtpPass: cfg.channels.smtpPass ? '********' : '',
+      ...ch,
+      telegramBotToken: ch.telegramBotToken ? '********' : '',
+      telegramChatId: ch.telegramChatId ? '********' : '',
+      discordWebhookUrl: ch.discordWebhookUrl ? '********' : '',
+      ntfyTopic: ch.ntfyTopic ? '********' : '',
+      ntfyServer: ch.ntfyTopic ? '********' : '',
+      emailTo: ch.emailTo ? '********' : '',
+      resendApiKey: ch.resendApiKey ? '********' : '',
+      smtpHost: '',
+      smtpPort: 465,
+      smtpUser: ch.smtpUser ? '********' : '',
+      smtpPass: ch.smtpPass ? '********' : '',
     },
   };
 }
@@ -694,7 +713,9 @@ app.get('/api/pinescript', (_req, res) => {
 
 app.get('/api/state', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const requiresPin = Boolean((process.env.DASHBOARD_PIN || '').trim());
+  const effectivePin = getEffectiveDashboardPin();
+  const envPinSet = Boolean((process.env.DASHBOARD_PIN || '').trim());
+  const requiresPin = Boolean(effectivePin);
   const unlocked = checkDashboardPin(req);
   const orderedStates = (store.config.pairConfigs || [])
     .map((p) => store.scannerStates[p.id])
@@ -702,6 +723,7 @@ app.get('/api/state', (req, res) => {
   res.json({
     requiresPin,
     unlocked,
+    pinSource: envPinSet ? 'env' : (store.config?.dashboardPin ? 'runtime' : 'none'),
     hasRuntimeSave: Boolean(store.hasRuntimeSave),
     lastCronScanAt: store.lastCronScanAt || null,
     config: sanitizeConfigForClient(store.config, unlocked),
@@ -710,6 +732,31 @@ app.get('/api/state', (req, res) => {
     tradeHistory: Array.isArray(store.tradeHistory) ? store.tradeHistory : [],
     backfillCoverage: Array.isArray(store.lastBackfillCoverage) ? store.lastBackfillCoverage : [],
   });
+});
+
+app.post('/api/security/pin', (req, res) => {
+  if (!checkDashboardPin(req)) {
+    return res.status(403).json({ error: 'Enter the current Admin PIN before changing protection.' });
+  }
+  if ((process.env.DASHBOARD_PIN || '').trim()) {
+    return res.status(400).json({
+      error: 'Admin PIN is locked by DASHBOARD_PIN in Render Environment Variables. Update or remove DASHBOARD_PIN in Render.',
+    });
+  }
+  const newPin = String(req.body?.newPin ?? '').trim();
+  if (!newPin) {
+    store.config.dashboardPin = '';
+    store.hasRuntimeSave = true;
+    saveStore(store);
+    return res.json({ ok: true, requiresPin: false, unlocked: true, pinSource: 'none' });
+  }
+  if (newPin.length < 4 || newPin.length > 64) {
+    return res.status(400).json({ error: 'Admin PIN must be between 4 and 64 characters.' });
+  }
+  store.config.dashboardPin = newPin;
+  store.hasRuntimeSave = true;
+  saveStore(store);
+  return res.json({ ok: true, requiresPin: true, unlocked: true, pinSource: 'runtime' });
 });
 
 app.post('/api/backfill-history', async (req, res) => {
@@ -1011,6 +1058,7 @@ app.post('/api/config', (req, res) => {
 
   store.config = {
     cronToken: incoming.cronToken && incoming.cronToken !== '********' ? String(incoming.cronToken).trim() : prev.cronToken,
+    dashboardPin: prev.dashboardPin || '',
     enabled: incoming.enabled !== undefined ? Boolean(incoming.enabled) : prev.enabled,
     pairConfigs,
     symbols: pairConfigs.filter((p) => p.enabled !== false).map((p) => p.symbol),
@@ -1077,7 +1125,7 @@ app.post('/api/config', (req, res) => {
   return res.json({
     ok: true,
     rulesChanged: changedRulePairIds.size > 0,
-    config: store.config,
+    config: sanitizeConfigForClient(store.config, true),
     tradeHistory: store.tradeHistory,
     backfillCoverage: store.lastBackfillCoverage || [],
   });

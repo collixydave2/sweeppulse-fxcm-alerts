@@ -899,4 +899,134 @@ console.log('20. Testing buildAlertContent across all 6 event types...');
   }
 }
 
+// ---------------------------------------------------------------------------
+// 21. Dashboard Admin PIN protection, secret redaction, and 403 enforcement
+// ---------------------------------------------------------------------------
+console.log('21. Testing Admin PIN protection, secret redaction, and mutating route locks...');
+{
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawn } = await import('node:child_process');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sweeppulse-pin-test-'));
+  const port = 18940 + Math.floor(Math.random() * 200);
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const proc = spawn('node', ['server.js'], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      PORT: String(port),
+      SWEEPPULSE_DATA_DIR: tmpDir,
+      DASHBOARD_PIN: '',
+      SCAN_SECRET: 'secret-cron-tok-999',
+      TELEGRAM_BOT_TOKEN: '123:tg-secret',
+      TELEGRAM_CHAT_ID: '99887766',
+      DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/111/secret',
+      NTFY_TOPIC: 'my-private-ntfy-topic-xyz',
+      EMAIL_TO: 'owner@example.com',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  try {
+    for (let i = 0; i < 40; i++) {
+      try {
+        const r = await fetch(`${baseUrl}/api/health`);
+        if (r.ok) break;
+      } catch {}
+      await new Promise((r) => setTimeout(r, 100));
+    }
+
+    // 1. Before PIN: public, can set runtime PIN
+    const initialState = await (await fetch(`${baseUrl}/api/state`)).json();
+    assert.equal(initialState.requiresPin, false);
+    assert.equal(initialState.unlocked, true);
+    assert.equal(initialState.pinSource, 'none');
+
+    // Short PIN rejected
+    const shortRes = await fetch(`${baseUrl}/api/security/pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newPin: '12' }),
+    });
+    assert.equal(shortRes.status, 400);
+
+    // Valid PIN saved
+    const setRes = await fetch(`${baseUrl}/api/security/pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newPin: '4829' }),
+    });
+    assert.equal(setRes.status, 200);
+    const setBody = await setRes.json();
+    assert.equal(setBody.requiresPin, true);
+    assert.equal(setBody.pinSource, 'runtime');
+
+    // 2. Friend (no PIN) sees View-Only masked state and gets 403 on ALL mutating endpoints
+    const lockedState = await (await fetch(`${baseUrl}/api/state`)).json();
+    assert.equal(lockedState.requiresPin, true);
+    assert.equal(lockedState.unlocked, false);
+    assert.equal(lockedState.config.dashboardPin, undefined);
+    assert.equal(lockedState.config.cronToken, '********');
+    assert.equal(lockedState.config.channels.telegramBotToken, '********');
+    assert.equal(lockedState.config.channels.telegramChatId, '********');
+    assert.equal(lockedState.config.channels.discordWebhookUrl, '********');
+    assert.equal(lockedState.config.channels.ntfyTopic, '********');
+    assert.equal(lockedState.config.channels.emailTo, '********');
+
+    const protectedRequests = [
+      ['POST', '/api/config', { riskUsd: 999 }],
+      ['DELETE', '/api/trade-history', undefined],
+      ['POST', '/api/backfill-history', {}],
+      ['POST', '/api/import-tv-csv', { csvText: 'time,open,high,low,close' }],
+      ['POST', '/api/scan-now', {}],
+      ['POST', '/api/test-alert', { symbol: 'XAUUSD' }],
+      ['POST', '/api/security/pin', { newPin: '0000' }],
+    ];
+    for (const [method, urlPath, payload] of protectedRequests) {
+      const noPinRes = await fetch(`${baseUrl}${urlPath}`, {
+        method,
+        headers: payload ? { 'Content-Type': 'application/json' } : {},
+        body: payload ? JSON.stringify(payload) : undefined,
+      });
+      assert.equal(noPinRes.status, 403, `Expected 403 without PIN for ${method} ${urlPath}`);
+
+      const wrongPinRes = await fetch(`${baseUrl}${urlPath}`, {
+        method,
+        headers: payload ? { 'Content-Type': 'application/json', 'x-dashboard-pin': '9999' } : { 'x-dashboard-pin': '9999' },
+        body: payload ? JSON.stringify(payload) : undefined,
+      });
+      assert.equal(wrongPinRes.status, 403, `Expected 403 with wrong PIN for ${method} ${urlPath}`);
+    }
+
+    // 3. Admin with valid PIN sees channels/tokens and preserves PIN across POST /api/config
+    const unlockedState = await (await fetch(`${baseUrl}/api/state`, { headers: { 'x-dashboard-pin': '4829' } })).json();
+    assert.equal(unlockedState.unlocked, true);
+    assert.equal(unlockedState.config.dashboardPin, undefined);
+    assert.equal(unlockedState.config.cronToken, 'secret-cron-tok-999');
+    assert.equal(unlockedState.config.channels.ntfyTopic, 'my-private-ntfy-topic-xyz');
+
+    const saveCfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dashboard-pin': '4829' },
+      body: JSON.stringify({ ...unlockedState.config }),
+    });
+    assert.equal(saveCfgRes.status, 200);
+    const saveCfgJson = await saveCfgRes.json();
+    assert.equal(saveCfgJson.config.dashboardPin, undefined);
+
+    // Ensure runtime PIN still enforced after /api/config save
+    const stillLockedRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ riskUsd: 50 }),
+    });
+    assert.equal(stillLockedRes.status, 403);
+  } finally {
+    proc.kill('SIGKILL');
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 console.log('ALL SCANNER AND CALCULATOR TESTS PASSED!');
